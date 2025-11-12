@@ -179,20 +179,26 @@ export const usePortfolioCalculator = () => {
     updatedTrades[index] = tradeData;
 
     // Recalculate all future rows based on 50% rule after this update
-    let capital = row.final - row.profit + tradeData.profit - tradeData.takeOut;
+    // For the edited row: capital = previousCapital + profit - takeOut
+    // row.final already includes: previousCapital + row.profit - row.takeOut
+    // So we need to: subtract old profit, add back old takeOut, add new profit, subtract new takeOut
+    let capital = row.final - row.profit + row.takeOut + tradeData.profit - tradeData.takeOut;
     const rewardPct = Number(reward) / 100;
 
     for (let i = index + 1; i < result.actual.rows.length; i++) {
-      const prevTrade = updatedTrades[i - 1] || result.actual.rows[i - 1];
+      // Get existing trade data to preserve manually entered takeOut values
+      const existingTrade = updatedTrades[i] || result.actual.rows[i];
       const newUsed = capital * DEFAULT_CAPITAL_USAGE_PERCENTAGE;
       const newProfit = newUsed * rewardPct;
-      capital += newProfit - prevTrade.takeOut;
+      // Use this row's own takeOut value (preserve manually entered, or 0)
+      const takeOut = existingTrade.takeOut || 0;
+      capital += newProfit - takeOut;
       
       updatedTrades[i] = {
         date: result.actual.rows[i].date,
         used: newUsed,
         profit: newProfit,
-        takeOut: prevTrade.takeOut,
+        takeOut: takeOut, // Each row keeps its own takeOut value
       };
     }
 
