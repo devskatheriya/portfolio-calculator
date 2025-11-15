@@ -4,8 +4,11 @@
  */
 
 export { Header } from './Header';
-export { InputForm } from './InputForm';
 export { Summary } from './Summary';
 export { CapitalChart } from './CapitalChart';
+export { EarningChart } from './EarningChart';
 export { TradingTable } from './TradingTable';
+export { InitialSetupForm } from './InitialSetupForm';
+export { DailyGuidance } from './DailyGuidance';
+export { LogTradeModal } from './LogTradeModal';
 

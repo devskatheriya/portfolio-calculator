@@ -71,20 +71,26 @@ export const CapitalChart = ({ data }) => {
   if (!data || !data.length) return null;
 
   return (
-    <div className="bg-slate-800/30 backdrop-blur-md rounded-2xl p-6 border border-slate-700/50 shadow-2xl">
-      <h2 className="text-xl font-semibold text-slate-200 mb-6 flex items-center gap-2">
+    <div className="bg-slate-800/30 backdrop-blur-md rounded-2xl p-4 sm:p-6 border border-slate-700/50 shadow-2xl">
+      <h2 className="text-lg sm:text-xl font-semibold text-slate-200 mb-4 sm:mb-6 flex items-center gap-2">
         <span className="w-1 h-6 bg-gradient-to-b from-cyan-400 to-blue-500 rounded-full"></span>
         Capital Growth Trajectory
       </h2>
-      <div className="bg-slate-900/50 rounded-xl p-4">
-        <ResponsiveContainer width="100%" height={400}>
+      <div className="bg-slate-900/50 rounded-xl p-2 sm:p-4">
+        <div className="h-[300px] sm:h-[400px]">
+          <ResponsiveContainer width="100%" height="100%">
           <LineChart data={data} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
             <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} />
             <XAxis 
-              dataKey="day" 
+              dataKey="date" 
               stroke="#94a3b8"
               style={{ fontSize: '12px' }}
               tick={{ fill: '#94a3b8' }}
+              tickFormatter={(value) => {
+                if (!value) return '';
+                const date = new Date(value);
+                return `${date.getDate()}/${date.getMonth() + 1}`;
+              }}
             />
             <YAxis 
               stroke="#94a3b8"
@@ -117,6 +123,7 @@ export const CapitalChart = ({ data }) => {
             />
           </LineChart>
         </ResponsiveContainer>
+        </div>
       </div>
     </div>
   );
