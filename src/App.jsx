@@ -3,7 +3,7 @@
  * Orchestrates the portfolio calculator application
  */
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { usePortfolioCalculator } from './hooks/usePortfolioCalculator';
 import { 
   Header, 
@@ -13,10 +13,13 @@ import {
   TradingTable,
   InitialSetupForm,
   DailyGuidance,
-  LogTradeModal
+  LogTradeModal,
+  SplashScreen
 } from './components';
 
 function App() {
+  const [showSplash, setShowSplash] = useState(true);
+
   const {
     // State
     startDate,
@@ -51,8 +54,29 @@ function App() {
   const dailyGuidance = getDailyGuidance();
   const currentCapital = result?.actual?.finalCapital || Number(initialCapital) || 0;
 
+  // Hide splash screen after app loads
+  useEffect(() => {
+    // Minimum splash screen display time
+    const minDisplayTime = 1500; // 1.5 seconds
+    const startTime = Date.now();
+
+    // Wait for app to be ready and minimum display time
+    const timer = setTimeout(() => {
+      const elapsed = Date.now() - startTime;
+      const remaining = Math.max(0, minDisplayTime - elapsed);
+      
+      setTimeout(() => {
+        setShowSplash(false);
+      }, remaining);
+    }, 100);
+
+    return () => clearTimeout(timer);
+  }, []);
+
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white">
+    <>
+      <SplashScreen isVisible={showSplash} />
+      <div className={`min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white transition-opacity duration-500 ${showSplash ? 'opacity-0' : 'opacity-100'}`}>
       <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-8 max-w-7xl">
         <Header onReset={resetApp} />
 
@@ -115,6 +139,7 @@ function App() {
         />
       </div>
     </div>
+    </>
   );
 }
 
