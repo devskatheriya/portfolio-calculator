@@ -14,7 +14,8 @@ import {
   InitialSetupForm,
   DailyGuidance,
   LogTradeModal,
-  SplashScreen
+  SplashScreen,
+  InstallPrompt
 } from './components';
 
 function App() {
@@ -139,6 +140,7 @@ function App() {
         />
       </div>
     </div>
+    <InstallPrompt />
     </>
   );
 }

@@ -39,3 +39,9 @@ body {
     visibility: hidden;
   }
 }
+
+/* Touch-friendly interactions for mobile */
+.touch-manipulation {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}

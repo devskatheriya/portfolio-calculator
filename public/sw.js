@@ -5,7 +5,8 @@ const urlsToCache = [
   '/index.html',
   '/icon.png',
   '/icon-192x192.png',
-  '/icon-512x512.png'
+  '/icon-512x512.png',
+  '/manifest.json'
 ];
 
 // Install event - cache resources
@@ -41,6 +42,9 @@ self.addEventListener('activate', (event) => {
           }
         })
       );
+    }).then(() => {
+      // Take control of all pages immediately
+      return self.clients.claim();
     })
   );
 });
