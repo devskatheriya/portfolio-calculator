@@ -1,0 +1,167 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // This security rules file assumes the following data structures:
+    //
+    // Collection: users
+    // Document ID: {userId} (must match authenticated Firebase Auth UID)
+    // Fields:
+    //   - activePlanId: string | null (optional, 0 to 128 chars) - currently selected plan ID
+    //   - createdAt: timestamp | number (optional, >= 0 if number, immutable) - creation time
+    //   - updatedAt: timestamp | number (optional, >= 0 if number) - last update time
+    //
+    // Collection: users/{userId}/plans
+    // Document ID: {planId}
+    // Fields:
+    //   - name: string (required, 1 to 80 chars) - trading plan name
+    //   - startDate: string (required, '' or YYYY-MM-DD format, 10 chars) - plan start date
+    //   - targetType: string (required, 'capital' or 'earnings') - target calculation mode
+    //   - targetValue: number (required, > 0) - target capital or earnings amount
+    //   - initialCapital: number (required, > 0) - starting capital
+    //   - risk: number (required, >= 0 and <= 100) - risk percentage
+    //   - reward: number (required, >= 0 and <= 1000) - reward percentage
+    //   - capitalUsagePercent: number (required, > 0 and <= 100) - capital allocation %
+    //   - planGenerated: bool (required) - whether the plan has been generated
+    //   - trades: list (optional, size <= 5000) - logged trades array
+    //   - createdAt: timestamp | number (required, >= 0 if number, immutable) - creation time
+    //   - updatedAt: timestamp | number (required, >= 0 if number) - last update time
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the document path
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate that immutable fields have not changed on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // Validate string length
+    function validStringLength(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    // Validate timestamp or non-negative epoch number
+    function isValidTimestampOrNumber(val) {
+      return val is timestamp || (val is number && val >= 0);
+    }
+
+    // Validate YYYY-MM-DD date string format or empty string for drafts
+    function isValidPlanStartDate(dateStr) {
+      return dateStr is string &&
+        (dateStr == '' || dateStr.matches('^\\d{4}-\\d{2}-\\d{2}$'));
+    }
+
+    // Validate that a list is a list and enforces size limits
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUserPrefs(data) {
+      return hasOnlyAllowedFields(['activePlanId', 'createdAt', 'updatedAt']) &&
+        (!('activePlanId' in data) || data.activePlanId == null || validStringLength(data.activePlanId, 0, 128)) &&
+        (!('createdAt' in data) || isValidTimestampOrNumber(data.createdAt)) &&
+        (!('updatedAt' in data) || isValidTimestampOrNumber(data.updatedAt));
+    }
+
+    function isValidPlan(data) {
+      return hasRequiredFields([
+          'name',
+          'startDate',
+          'targetType',
+          'targetValue',
+          'initialCapital',
+          'risk',
+          'reward',
+          'capitalUsagePercent',
+          'planGenerated',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        hasOnlyAllowedFields([
+          'name',
+          'startDate',
+          'targetType',
+          'targetValue',
+          'initialCapital',
+          'risk',
+          'reward',
+          'capitalUsagePercent',
+          'planGenerated',
+          'trades',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        validStringLength(data.name, 1, 80) &&
+        isValidPlanStartDate(data.startDate) &&
+        data.targetType in ['capital', 'earnings'] &&
+        data.targetValue is number && data.targetValue > 0 &&
+        data.initialCapital is number && data.initialCapital > 0 &&
+        data.risk is number && data.risk >= 0 && data.risk <= 100 &&
+        data.reward is number && data.reward >= 0 && data.reward <= 1000 &&
+        data.capitalUsagePercent is number && data.capitalUsagePercent > 0 && data.capitalUsagePercent <= 100 &&
+        data.planGenerated is bool &&
+        (!('trades' in data) || isValidList(data.trades, 5000)) &&
+        isValidTimestampOrNumber(data.createdAt) &&
+        isValidTimestampOrNumber(data.updatedAt);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUserPrefs(request.resource.data);
+      allow update: if isOwner(userId) &&
+        isValidUserPrefs(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isOwner(userId);
+
+      match /plans/{planId} {
+        allow read: if isOwner(userId);
+        allow create: if isOwner(userId) && isValidPlan(request.resource.data);
+        allow update: if isOwner(userId) &&
+          isValidPlan(request.resource.data) &&
+          areImmutableFieldsUnchanged(['createdAt']);
+        allow delete: if isOwner(userId);
+      }
+    }
+
+    // Default deny all other access
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

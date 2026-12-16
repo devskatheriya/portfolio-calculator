@@ -18,7 +18,7 @@ const StatCard = ({ label, value, icon, gradient }) => {
   );
 };
 
-export const Summary = ({ result, targetType }) => {
+export const Summary = ({ result }) => {
   if (!result) return null;
 
   // Use projected days for comparison

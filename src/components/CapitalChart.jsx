@@ -15,6 +15,7 @@ import {
   ResponsiveContainer,
 } from 'recharts';
 import { formatCurrency, formatTradingDate } from '../utils/formatters';
+import { parseLocalDate } from '../utils/dateUtils';
 
 // Custom Tooltip Component
 const CustomTooltip = ({ active, payload }) => {
@@ -67,8 +68,57 @@ const CustomTooltip = ({ active, payload }) => {
   );
 };
 
-export const CapitalChart = ({ data }) => {
+export const CapitalChart = ({ data, embedded = false }) => {
   if (!data || !data.length) return null;
+
+  const chart = (
+    <div className="h-[300px] sm:h-[380px]">
+      <ResponsiveContainer width="100%" height="100%">
+        <LineChart data={data} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
+          <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} />
+          <XAxis
+            dataKey="date"
+            stroke="#94a3b8"
+            style={{ fontSize: '12px' }}
+            tick={{ fill: '#94a3b8' }}
+            tickFormatter={(value) => {
+              if (!value) return '';
+              const date = parseLocalDate(value);
+              return `${date.getDate()}/${date.getMonth() + 1}`;
+            }}
+          />
+          <YAxis
+            stroke="#94a3b8"
+            style={{ fontSize: '12px' }}
+            tick={{ fill: '#94a3b8' }}
+            tickFormatter={(value) => `₹${(value / 1000).toFixed(0)}k`}
+          />
+          <Tooltip content={<CustomTooltip />} />
+          <Legend wrapperStyle={{ paddingTop: '20px' }} iconType="circle" />
+          <Line
+            type="monotone"
+            dataKey="plannedFinal"
+            stroke="#34d399"
+            strokeWidth={3}
+            name="Planned"
+            dot={{ r: 3, fill: '#34d399' }}
+            activeDot={{ r: 6 }}
+          />
+          <Line
+            type="monotone"
+            dataKey="actualFinal"
+            stroke="#60a5fa"
+            strokeWidth={3}
+            name="Actual"
+            dot={{ r: 3, fill: '#60a5fa' }}
+            activeDot={{ r: 6 }}
+          />
+        </LineChart>
+      </ResponsiveContainer>
+    </div>
+  );
+
+  if (embedded) return chart;
 
   return (
     <div className="bg-slate-800/30 backdrop-blur-md rounded-2xl p-4 sm:p-6 border border-slate-700/50 shadow-2xl">
@@ -76,55 +126,7 @@ export const CapitalChart = ({ data }) => {
         <span className="w-1 h-6 bg-gradient-to-b from-cyan-400 to-blue-500 rounded-full"></span>
         Capital Growth Trajectory
       </h2>
-      <div className="bg-slate-900/50 rounded-xl p-2 sm:p-4">
-        <div className="h-[300px] sm:h-[400px]">
-          <ResponsiveContainer width="100%" height="100%">
-          <LineChart data={data} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#334155" opacity={0.3} />
-            <XAxis 
-              dataKey="date" 
-              stroke="#94a3b8"
-              style={{ fontSize: '12px' }}
-              tick={{ fill: '#94a3b8' }}
-              tickFormatter={(value) => {
-                if (!value) return '';
-                const date = new Date(value);
-                return `${date.getDate()}/${date.getMonth() + 1}`;
-              }}
-            />
-            <YAxis 
-              stroke="#94a3b8"
-              style={{ fontSize: '12px' }}
-              tick={{ fill: '#94a3b8' }}
-              tickFormatter={(value) => `₹${(value / 1000).toFixed(0)}k`}
-            />
-            <Tooltip content={<CustomTooltip />} />
-            <Legend 
-              wrapperStyle={{ paddingTop: '20px' }}
-              iconType="circle"
-            />
-            <Line
-              type="monotone"
-              dataKey="plannedFinal"
-              stroke="#34d399"
-              strokeWidth={3}
-              name="Planned"
-              dot={{ r: 4, fill: '#34d399' }}
-              activeDot={{ r: 6 }}
-            />
-            <Line
-              type="monotone"
-              dataKey="actualFinal"
-              stroke="#60a5fa"
-              strokeWidth={3}
-              name="Actual"
-              dot={{ r: 4, fill: '#60a5fa' }}
-              activeDot={{ r: 6 }}
-            />
-          </LineChart>
-        </ResponsiveContainer>
-        </div>
-      </div>
+      <div className="bg-slate-900/50 rounded-xl p-2 sm:p-4">{chart}</div>
     </div>
   );
 };

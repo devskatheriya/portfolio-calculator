@@ -21,6 +21,8 @@ export const formatNumber = (value) => {
   return Math.floor(Number(value)).toLocaleString('en-IN');
 };
 
+import { parseLocalDate } from './dateUtils';
+
 /**
  * Format date for Trading Journal: "Thu, 06 Nov 25"
  * @param {string} dateStr - Date string in ISO format (YYYY-MM-DD)
@@ -28,7 +30,8 @@ export const formatNumber = (value) => {
  */
 export const formatTradingDate = (dateStr) => {
   if (!dateStr) return '';
-  const date = new Date(dateStr);
+  const date = parseLocalDate(dateStr);
+  if (isNaN(date.getTime())) return dateStr;
   const dayOfWeek = date.toLocaleDateString('en-US', { weekday: 'short' });
   const day = date.getDate().toString().padStart(2, '0');
   const month = date.toLocaleDateString('en-US', { month: 'short' });
