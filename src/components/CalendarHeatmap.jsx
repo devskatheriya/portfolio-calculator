@@ -1,7 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { formatDateToISO, isTradingDay, parseLocalDate } from '../utils/dateUtils';
 import { diffCalendarDays } from '../utils/portfolioEngine';
-import { formatCurrency, formatTradingDate } from '../utils/formatters';
+import { formatSignedCurrency, formatTradingDate } from '../utils/formatters';
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
@@ -76,10 +76,10 @@ export const CalendarHeatmap = ({ trades = [], startDate, onSelectDate }) => {
   }
 
   return (
-    <div className="bg-slate-800/30 backdrop-blur-md rounded-2xl p-4 sm:p-6 border border-slate-700/50 shadow-2xl">
+    <div className="bento-card rounded-2xl p-4 sm:p-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
-        <h2 className="text-lg sm:text-xl font-semibold text-slate-200 flex items-center gap-2">
-          <span className="w-1 h-6 bg-gradient-to-b from-emerald-400 to-cyan-500 rounded-full"></span>
+        <h2 className="text-base sm:text-lg font-semibold text-slate-100 flex items-center gap-2">
+          <span className="w-1 h-5 bg-emerald-400 rounded-full" />
           Trading Calendar
         </h2>
 
@@ -192,12 +192,11 @@ export const CalendarHeatmap = ({ trades = [], startDate, onSelectDate }) => {
               <span className="ml-2 text-sky-300 font-medium">Market Holiday</span>
             ) : selectedDay.trade ? (
               <span
-                className={`ml-2 font-mono font-semibold ${
+                className={`ml-2 font-mono font-semibold tabular-nums ${
                   selectedDay.trade.profit >= 0 ? 'text-emerald-400' : 'text-red-400'
                 }`}
               >
-                {selectedDay.trade.profit >= 0 ? '+' : ''}
-                {formatCurrency(selectedDay.trade.profit)}
+                {formatSignedCurrency(selectedDay.trade.profit)}
               </span>
             ) : (
               <span className="ml-2 text-amber-300">

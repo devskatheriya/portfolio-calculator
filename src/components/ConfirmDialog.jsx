@@ -33,25 +33,25 @@ export const ConfirmDialog = ({
         e.preventDefault();
         onCancel();
       }}
-      className="m-auto rounded-2xl bg-slate-800 border border-slate-700/70 text-white p-5 sm:p-6 shadow-2xl w-[calc(100%-2rem)] max-w-sm"
+      className="m-auto rounded-2xl bg-slate-900 border border-slate-700/80 ring-1 ring-white/5 text-slate-100 p-5 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.85)] w-[calc(100%-2rem)] max-w-sm"
     >
-      <h1 id="confirm-dialog-title" className="text-lg font-semibold text-slate-100 mb-2">
+      <h1 id="confirm-dialog-title" className="text-base sm:text-lg font-semibold text-slate-100 mb-2">
         {title}
       </h1>
-      <p className="text-sm text-slate-300 mb-6">{message}</p>
-      <div className="flex gap-3 justify-end">
+      <p className="text-xs sm:text-sm text-slate-400 mb-6 leading-relaxed">{message}</p>
+      <div className="flex gap-2.5 justify-end">
         <button
           type="button"
           autoFocus
           onClick={onCancel}
-          className="px-4 py-2 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm font-medium transition-colors"
+          className="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/60 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
         >
           {cancelLabel}
         </button>
         <button
           type="button"
           onClick={onConfirm}
-          className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-500 text-white text-sm font-semibold transition-colors"
+          className="px-4 py-2 rounded-xl bg-red-500/90 hover:bg-red-500 text-white text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
         >
           {confirmLabel}
         </button>

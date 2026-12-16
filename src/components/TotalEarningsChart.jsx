@@ -101,8 +101,10 @@ export const TotalEarningsChart = ({ data, startDate }) => {
           <XAxis
             dataKey="date"
             stroke="#94a3b8"
-            style={{ fontSize: '12px' }}
+            style={{ fontSize: '11px' }}
             tick={{ fill: '#94a3b8' }}
+            minTickGap={28}
+            interval="preserveStartEnd"
             tickFormatter={(value) => {
               if (!value) return '';
               const d = parseLocalDate(value);

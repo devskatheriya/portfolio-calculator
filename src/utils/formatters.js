@@ -9,7 +9,23 @@
  * @returns {string} Formatted currency string (e.g., "₹1,23,456")
  */
 export const formatCurrency = (value) => {
-  return '₹' + Math.floor(Number(value)).toLocaleString('en-IN');
+  const num = Number(value);
+  if (!Number.isFinite(num)) return '₹0';
+  const isNegative = num < 0;
+  const absFormatted = Math.floor(Math.abs(num)).toLocaleString('en-IN');
+  return isNegative ? `-₹${absFormatted}` : `₹${absFormatted}`;
+};
+
+/**
+ * Format a number as signed Indian Rupee currency (e.g., "+₹1,234" or "-₹1,234")
+ * @param {number|string} value - Value to format
+ * @returns {string} Signed formatted currency string
+ */
+export const formatSignedCurrency = (value) => {
+  const num = Number(value);
+  if (!Number.isFinite(num) || num === 0) return '₹0';
+  const absFormatted = Math.floor(Math.abs(num)).toLocaleString('en-IN');
+  return num > 0 ? `+₹${absFormatted}` : `-₹${absFormatted}`;
 };
 
 /**

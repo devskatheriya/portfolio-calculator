@@ -135,56 +135,58 @@ export const LogTradeModal = ({
         e.preventDefault();
         onClose();
       }}
-      className="m-auto rounded-2xl bg-slate-800 border border-slate-700/60 text-white p-5 sm:p-6 shadow-2xl w-[calc(100%-2rem)] max-w-md"
+      className="m-auto rounded-2xl bg-slate-900 border border-slate-700/80 ring-1 ring-white/5 text-slate-100 p-5 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.85)] w-[calc(100%-2rem)] max-w-md"
     >
-      <div className="flex items-center justify-between mb-4">
-        <h1 id="log-trade-dialog-title" className="text-lg sm:text-xl font-semibold text-slate-100 flex items-center gap-2">
-          <span className="w-1 h-6 bg-gradient-to-b from-emerald-400 to-cyan-500 rounded-full"></span>
+      <div className="flex items-center justify-between mb-5">
+        <h1 id="log-trade-dialog-title" className="text-base sm:text-lg font-semibold text-white flex items-center gap-2.5">
+          <span className="w-1 h-5 bg-emerald-400 rounded-full" />
           {editingTrade && editingTrade.status !== 'holiday' ? 'Edit Trade' : 'Log Trade'}
         </h1>
         <button
           type="button"
           onClick={onClose}
-          className="text-slate-400 hover:text-white transition-colors p-1"
+          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
           aria-label="Close"
         >
-          ✕
+          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M18 6L6 18M6 6l12 12" />
+          </svg>
         </button>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1.5">
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">
               Date <span className="text-red-400">*</span>
             </label>
             <input
               type="date"
               value={date}
               onChange={(e) => handleDateChange(e.target.value)}
-              className="w-full px-3 py-2 bg-slate-900/60 text-white rounded-lg border border-slate-700/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 text-sm"
+              className="w-full px-3.5 py-2.5 bg-slate-950/80 text-slate-100 rounded-xl border border-slate-700/70 focus:outline-none focus:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500/20 text-sm transition-colors"
               required
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-slate-300 mb-1.5">
+            <label className="block text-xs font-medium text-slate-300 mb-1.5">
               Day Type
             </label>
-            <div className="grid grid-cols-3 gap-1 bg-slate-900/60 p-1 rounded-lg border border-slate-700/60">
+            <div className="grid grid-cols-3 gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-700/70">
               {DAY_TYPES.map((dt) => (
                 <button
                   key={dt.id}
                   type="button"
                   onClick={() => setDayType(dt.id)}
-                  className={`py-1.5 rounded-md text-xs font-medium transition-colors ${
+                  className={`py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
                     dayType === dt.id
                       ? dt.id === 'expiry'
-                        ? 'bg-purple-500/30 text-purple-200 border border-purple-500/50'
+                        ? 'bg-purple-500/20 text-purple-200 border border-purple-500/40'
                         : dt.id === 'special'
-                        ? 'bg-amber-500/30 text-amber-200 border border-amber-500/50'
-                        : 'bg-cyan-500/25 text-cyan-200 border border-cyan-500/40'
-                      : 'text-slate-400 hover:text-slate-200'
+                        ? 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
+                        : 'bg-slate-800 text-emerald-300 border border-slate-700'
+                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
                   }`}
                 >
                   {dt.label}
@@ -195,36 +197,36 @@ export const LogTradeModal = ({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1.5">
+          <label className="block text-xs font-medium text-slate-300 mb-1.5">
             Capital Used (₹) <span className="text-red-400">*</span>
           </label>
           <input
             type="number"
             value={used}
             onChange={(e) => setUsed(e.target.value)}
-            className="w-full px-4 py-2 bg-slate-900/60 text-white rounded-lg border border-slate-700/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+            className="w-full px-3.5 py-2.5 bg-slate-950/80 text-slate-100 rounded-xl border border-slate-700/70 focus:outline-none focus:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500/20 text-sm tabular-nums transition-colors"
             placeholder={`Suggested: ${formatCurrency(suggestedUsed)}`}
             min="0"
             step="any"
             required
           />
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-[11px] text-slate-400 mt-1.5 tabular-nums">
             Suggested: {formatCurrency(suggestedUsed)} ({capitalUsagePercent}% of available capital)
           </p>
         </div>
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-sm font-medium text-slate-300">
+            <label className="block text-xs font-medium text-slate-300">
               Profit / Loss (₹) <span className="text-red-400">*</span>
             </label>
-            <div className="inline-flex rounded-lg bg-slate-900/70 p-0.5 border border-slate-700/60">
+            <div className="inline-flex rounded-xl bg-slate-950/80 p-0.5 border border-slate-700/70">
               <button
                 type="button"
                 onClick={() => setPnlType('profit')}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   pnlType === 'profit'
-                    ? 'bg-emerald-500 text-white shadow'
+                    ? 'bg-emerald-600 text-white shadow-sm'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -233,9 +235,9 @@ export const LogTradeModal = ({
               <button
                 type="button"
                 onClick={() => setPnlType('loss')}
-                className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
+                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
                   pnlType === 'loss'
-                    ? 'bg-red-500 text-white shadow'
+                    ? 'bg-red-600 text-white shadow-sm'
                     : 'text-slate-400 hover:text-slate-200'
                 }`}
               >
@@ -246,7 +248,7 @@ export const LogTradeModal = ({
 
           <div className="relative">
             <span
-              className={`absolute left-3.5 top-1/2 -translate-y-1/2 font-mono font-bold text-sm ${
+              className={`absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-sm select-none ${
                 pnlType === 'loss' ? 'text-red-400' : 'text-emerald-400'
               }`}
             >
@@ -267,40 +269,40 @@ export const LogTradeModal = ({
               autoFocus
               min="0"
               step="any"
-              className={`w-full pl-10 pr-4 py-2 bg-slate-900/60 text-white rounded-lg border focus:outline-none focus:ring-2 ${
+              className={`w-full pl-11 pr-3.5 py-2.5 bg-slate-950/80 text-slate-100 rounded-xl border text-sm tabular-nums focus:outline-none focus:ring-2 transition-colors ${
                 pnlType === 'loss'
-                  ? 'border-red-500/40 focus:ring-red-500/40'
-                  : 'border-emerald-500/40 focus:ring-emerald-500/40'
+                  ? 'border-red-500/40 focus:border-red-500/70 focus:ring-red-500/20'
+                  : 'border-emerald-500/40 focus:border-emerald-500/70 focus:ring-emerald-500/20'
               }`}
               placeholder={pnlType === 'loss' ? `Max Loss: ${maxLoss}` : `Target: ${targetProfit}`}
               required
             />
           </div>
-          <div className="flex gap-4 mt-1 text-xs">
+          <div className="flex gap-4 mt-1.5 text-[11px] tabular-nums">
             <span className="text-slate-400">Target: {formatCurrency(targetProfit)}</span>
             <span className="text-red-400">Max Loss: {formatCurrency(maxLoss)}</span>
           </div>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1.5">Take Home (₹)</label>
+          <label className="block text-xs font-medium text-slate-300 mb-1.5">Take Home (₹)</label>
           <input
             type="number"
             value={takeOut}
             onChange={(e) => setTakeOut(e.target.value)}
-            className="w-full px-4 py-2 bg-slate-900/60 text-white rounded-lg border border-slate-700/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+            className="w-full px-3.5 py-2.5 bg-slate-950/80 text-slate-100 rounded-xl border border-slate-700/70 focus:outline-none focus:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500/20 text-sm tabular-nums transition-colors"
             placeholder="0"
             min="0"
             step="any"
           />
-          <p className="text-xs text-slate-400 mt-1">
+          <p className="text-[11px] text-slate-400 mt-1.5">
             Amount withdrawn from capital (reduces capital for next day)
           </p>
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1.5">
-            Note <span className="text-slate-500 text-xs">(optional)</span>
+          <label className="block text-xs font-medium text-slate-300 mb-1.5">
+            Note <span className="text-slate-500">(optional)</span>
           </label>
           <input
             type="text"
@@ -308,7 +310,7 @@ export const LogTradeModal = ({
             onChange={(e) => setNote(e.target.value)}
             maxLength={240}
             placeholder="e.g., followed setup, expiry scalp, muhurat..."
-            className="w-full px-4 py-2 bg-slate-900/60 text-white rounded-lg border border-slate-700/60 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
+            className="w-full px-3.5 py-2.5 bg-slate-950/80 text-slate-100 rounded-xl border border-slate-700/70 placeholder-slate-500 focus:outline-none focus:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500/20 text-sm transition-colors"
           />
         </div>
 
@@ -320,7 +322,7 @@ export const LogTradeModal = ({
                 onClose();
                 onDeleteTrade(editingTrade.date);
               }}
-              className="px-3.5 py-2 bg-red-500/20 hover:bg-red-500/30 text-red-300 border border-red-500/40 rounded-lg text-sm font-medium transition-colors"
+              className="px-3.5 py-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer"
             >
               Delete
             </button>
@@ -328,14 +330,14 @@ export const LogTradeModal = ({
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 px-4 py-2 bg-slate-700/60 text-white rounded-lg hover:bg-slate-700 transition-colors text-sm"
+            className="flex-1 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl transition-colors text-xs sm:text-sm font-medium cursor-pointer"
           >
             Cancel
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="flex-1 px-4 py-2 bg-gradient-to-r from-emerald-500 to-cyan-500 text-white font-semibold rounded-lg hover:shadow-lg transition-all text-sm disabled:opacity-60"
+            className="flex-1 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl shadow-lg shadow-emerald-950/40 transition-colors text-xs sm:text-sm disabled:opacity-60 cursor-pointer"
           >
             {saving ? 'Saving...' : editingTrade && editingTrade.status !== 'holiday' ? 'Update Trade' : 'Log Trade'}
           </button>

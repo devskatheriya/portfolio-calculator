@@ -12,8 +12,6 @@ import {
   PlanSwitcher,
   PlanFormModal,
   FirstPlanForm,
-  PlanProgressCard,
-  TradingStatsStrip,
   CalendarHeatmap,
   ConfirmDialog,
   SplashScreen,
@@ -50,6 +48,7 @@ const AuthenticatedApp = () => {
   const [planModalState, setPlanModalState] = useState({ open: false, mode: 'create' });
   const [confirmState, setConfirmState] = useState({ open: false, type: null, target: null });
   const [statusBanner, setStatusBanner] = useState('');
+  const [mobileTab, setMobileTab] = useState('today');
 
   const handleImportBackup = async (text) => {
     const count = await importBackup(text);
@@ -94,14 +93,16 @@ const AuthenticatedApp = () => {
   const currentCapital = result?.actual?.finalCapital || Number(activePlan?.initialCapital) || 0;
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white">
-      <div className="container mx-auto px-3 sm:px-4 py-4 sm:py-8 max-w-7xl">
+    <div className="min-h-screen bg-[#070b14] bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-slate-900 via-[#070b14] to-[#05080f] text-white">
+      <div className="container mx-auto px-3 sm:px-5 py-4 sm:py-7 pb-24 lg:pb-10 max-w-7xl">
         <Header
           user={user}
           syncMeta={syncMeta}
           onSignOut={logout}
           onExportBackup={exportBackup}
           onImportBackup={handleImportBackup}
+          onLogTrade={handleOpenLogModal}
+          hasActivePlan={Boolean(activePlan)}
         />
 
         {(migrationNotice || statusBanner || syncError) && (
@@ -151,44 +152,83 @@ const AuthenticatedApp = () => {
               activePlanId={activePlan?.id}
               onSelectPlan={selectPlan}
               onCreatePlan={() => setPlanModalState({ open: true, mode: 'create' })}
+              onEditPlan={() => setPlanModalState({ open: true, mode: 'edit' })}
               onDeletePlan={handleRequestDeletePlan}
             />
 
             {activePlan && result && (
               <>
-                <PlanProgressCard
-                  plan={activePlan}
-                  result={result}
-                  onEditPlan={() => setPlanModalState({ open: true, mode: 'edit' })}
-                />
+                {/* Mobile Focus Mode Tabs */}
+                <div
+                  className="lg:hidden grid grid-cols-3 gap-1 p-1 rounded-xl bg-slate-900/90 border border-slate-800 sticky top-2 z-30 backdrop-blur-md shadow-lg"
+                  role="tablist"
+                  aria-label="Dashboard sections"
+                >
+                  {[
+                    { id: 'today', label: 'Today' },
+                    { id: 'analytics', label: 'Analytics' },
+                    { id: 'journal', label: 'Journal' },
+                  ].map((tab) => (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      role="tab"
+                      aria-selected={mobileTab === tab.id}
+                      onClick={() => setMobileTab(tab.id)}
+                      className={`py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                        mobileTab === tab.id
+                          ? 'bg-slate-800 text-emerald-300 border border-slate-700/80 shadow-sm'
+                          : 'text-slate-400 hover:text-slate-200 border border-transparent'
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  ))}
+                </div>
 
-                <DailyGuidance guidance={dailyGuidance} />
+                {/* Today / Overview Section */}
+                <div
+                  className={`${
+                    mobileTab === 'today' ? 'flex flex-col' : 'hidden'
+                  } lg:block gap-4 sm:gap-5 lg:space-y-5`}
+                >
+                  <DailyGuidance guidance={dailyGuidance} />
 
-                <TradingStatsStrip stats={stats} />
+                  <Summary plan={activePlan} result={result} stats={stats} />
+                </div>
 
-                <Summary result={result} targetType={activePlan.targetType} />
+                {/* Analytics Section (Side-by-side Bento on xl desktop) */}
+                <div className={`${mobileTab === 'analytics' ? 'block' : 'hidden'} lg:block`}>
+                  <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-5 items-start">
+                    <div className="xl:col-span-7">
+                      <ChartsPanel
+                        mergedRows={result.mergedRows}
+                        actualRows={result.actual.rows}
+                        startDate={activePlan.startDate}
+                        defaultTab="totalEarnings"
+                      />
+                    </div>
+                    <div className="xl:col-span-5">
+                      <CalendarHeatmap
+                        trades={activePlan.trades}
+                        startDate={activePlan.startDate}
+                        onSelectDate={handleEditTrade}
+                      />
+                    </div>
+                  </div>
+                </div>
 
-                <ChartsPanel
-                  mergedRows={result.mergedRows}
-                  actualRows={result.actual.rows}
-                  startDate={activePlan.startDate}
-                  defaultTab="totalEarnings"
-                />
-
-                <CalendarHeatmap
-                  trades={activePlan.trades}
-                  startDate={activePlan.startDate}
-                  onSelectDate={handleEditTrade}
-                />
-
-                <TradingTable
-                  rows={result.actual.rows}
-                  onLogTrade={handleOpenLogModal}
-                  onLogForDate={handleLogForDate}
-                  onEditTrade={handleEditTrade}
-                  onDeleteTrade={handleRequestDeleteTrade}
-                  onMarkHoliday={markHoliday}
-                />
+                {/* Journal Section */}
+                <div className={`${mobileTab === 'journal' ? 'block' : 'hidden'} lg:block`}>
+                  <TradingTable
+                    rows={result.actual.rows}
+                    onLogTrade={handleOpenLogModal}
+                    onLogForDate={handleLogForDate}
+                    onEditTrade={handleEditTrade}
+                    onDeleteTrade={handleRequestDeleteTrade}
+                    onMarkHoliday={markHoliday}
+                  />
+                </div>
               </>
             )}
           </div>
@@ -241,6 +281,22 @@ const AuthenticatedApp = () => {
           onCancel={() => setConfirmState({ open: false, type: null, target: null })}
         />
       </div>
+
+      {/* Sticky Mobile Log Trade CTA */}
+      {activePlan && !plansLoading && (
+        <div className="sm:hidden fixed bottom-0 inset-x-0 p-3 bg-gradient-to-t from-[#070b14] via-[#070b14]/95 to-transparent z-30 pointer-events-none">
+          <button
+            type="button"
+            onClick={handleOpenLogModal}
+            className="pointer-events-auto w-full py-3 rounded-xl bg-emerald-500 active:bg-emerald-400 text-slate-950 font-semibold text-sm shadow-xl shadow-emerald-500/20 flex items-center justify-center gap-2 touch-manipulation"
+          >
+            <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
+            </svg>
+            Log Trade
+          </button>
+        </div>
+      )}
     </div>
   );
 };

@@ -15,14 +15,14 @@ export const ChartsPanel = ({ mergedRows, actualRows, startDate, defaultTab = 't
   ];
 
   return (
-    <div className="bg-slate-800/30 backdrop-blur-md rounded-2xl p-4 sm:p-6 border border-slate-700/50 shadow-2xl">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 sm:mb-6">
-        <h2 className="text-lg sm:text-xl font-semibold text-slate-200 flex items-center gap-2">
-          <span className="w-1 h-6 bg-gradient-to-b from-cyan-400 to-blue-500 rounded-full"></span>
+    <div className="bento-card rounded-2xl p-4 sm:p-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4 sm:mb-5">
+        <h2 className="text-base sm:text-lg font-semibold text-slate-100 flex items-center gap-2">
+          <span className="w-1 h-5 bg-cyan-400 rounded-full" />
           Performance Charts
         </h2>
         <div
-          className="inline-flex flex-wrap rounded-xl bg-slate-900/70 p-1 border border-slate-700/60 self-start sm:self-auto"
+          className="inline-flex flex-wrap rounded-xl bg-slate-950/70 p-1 border border-slate-800 self-start sm:self-auto"
           role="tablist"
         >
           {tabs.map((tab) => (
@@ -32,10 +32,10 @@ export const ChartsPanel = ({ mergedRows, actualRows, startDate, defaultTab = 't
               role="tab"
               aria-selected={activeTab === tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3 sm:px-3.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all ${
+              className={`px-2.5 sm:px-3 py-1.5 rounded-lg text-xs font-medium transition-all cursor-pointer ${
                 activeTab === tab.id
-                  ? 'bg-gradient-to-r from-emerald-500 to-cyan-500 text-white shadow'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-slate-800 text-emerald-300 border border-slate-700/80 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-200 border border-transparent'
               }`}
             >
               {tab.label}
@@ -44,7 +44,7 @@ export const ChartsPanel = ({ mergedRows, actualRows, startDate, defaultTab = 't
         </div>
       </div>
 
-      <div className="bg-slate-900/50 rounded-xl p-2 sm:p-4">
+      <div className="bg-slate-950/45 rounded-xl p-2 sm:p-4 border border-slate-800/70">
         {activeTab === 'totalEarnings' && (
           <TotalEarningsChart data={mergedRows} startDate={startDate} />
         )}

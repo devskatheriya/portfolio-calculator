@@ -1,5 +1,5 @@
 import React from 'react';
-import { formatCurrency } from '../utils/formatters';
+import { formatCurrency, formatSignedCurrency } from '../utils/formatters';
 
 export const TradingStatsStrip = ({ stats }) => {
   if (!stats) return null;
@@ -13,7 +13,7 @@ export const TradingStatsStrip = ({ stats }) => {
     },
     {
       label: 'Avg Win',
-      value: stats.wins > 0 ? `+${formatCurrency(stats.avgWin)}` : '—',
+      value: stats.wins > 0 ? formatSignedCurrency(Math.abs(stats.avgWin)) : '—',
       sub: `${stats.wins} winning day${stats.wins === 1 ? '' : 's'}`,
       color: 'text-emerald-400',
     },
@@ -27,19 +27,18 @@ export const TradingStatsStrip = ({ stats }) => {
       label: 'Max Drawdown',
       value: stats.totalTrades > 0 ? `${stats.maxDrawdownPct.toFixed(1)}%` : '—',
       sub: 'Peak-to-trough',
-      color: stats.maxDrawdownPct < 0 ? 'text-orange-400' : 'text-slate-300',
+      color: stats.maxDrawdownPct < 0 ? 'text-amber-400' : 'text-slate-300',
     },
   ];
 
   return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+    <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3.5">
       {items.map((item) => (
-        <div
-          key={item.label}
-          className="bg-slate-800/30 backdrop-blur-md rounded-xl p-3.5 sm:p-4 border border-slate-700/50 shadow-lg"
-        >
-          <div className="text-xs text-slate-400 mb-1">{item.label}</div>
-          <div className={`text-lg sm:text-xl font-bold font-mono ${item.color}`}>{item.value}</div>
+        <div key={item.label} className="bento-card rounded-xl p-3.5 sm:p-4">
+          <div className="text-[11px] sm:text-xs text-slate-400 mb-1">{item.label}</div>
+          <div className={`text-lg sm:text-xl font-bold font-mono tabular-nums ${item.color}`}>
+            {item.value}
+          </div>
           <div className="text-[11px] text-slate-500 mt-0.5">{item.sub}</div>
         </div>
       ))}
