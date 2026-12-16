@@ -39,12 +39,14 @@ const AuthenticatedApp = () => {
     deletePlanById,
     logTrade,
     deleteTrade,
+    markHoliday,
     exportBackup,
     importBackup,
   } = usePlansManager();
 
   const [showLogTradeModal, setShowLogTradeModal] = useState(false);
   const [editingTrade, setEditingTrade] = useState(null);
+  const [prefillDate, setPrefillDate] = useState(null);
   const [planModalState, setPlanModalState] = useState({ open: false, mode: 'create' });
   const [confirmState, setConfirmState] = useState({ open: false, type: null, target: null });
   const [statusBanner, setStatusBanner] = useState('');
@@ -56,10 +58,18 @@ const AuthenticatedApp = () => {
 
   const handleOpenLogModal = () => {
     setEditingTrade(null);
+    setPrefillDate(null);
+    setShowLogTradeModal(true);
+  };
+
+  const handleLogForDate = (dateStr) => {
+    setEditingTrade(null);
+    setPrefillDate(dateStr);
     setShowLogTradeModal(true);
   };
 
   const handleEditTrade = (trade) => {
+    setPrefillDate(null);
     setEditingTrade(trade);
     setShowLogTradeModal(true);
   };
@@ -161,7 +171,8 @@ const AuthenticatedApp = () => {
                 <ChartsPanel
                   mergedRows={result.mergedRows}
                   actualRows={result.actual.rows}
-                  defaultTab={activePlan.targetType === 'earnings' ? 'earnings' : 'capital'}
+                  startDate={activePlan.startDate}
+                  defaultTab="totalEarnings"
                 />
 
                 <CalendarHeatmap
@@ -171,10 +182,12 @@ const AuthenticatedApp = () => {
                 />
 
                 <TradingTable
-                  rows={result.actual.rows.filter((row) => row.hasTrade)}
+                  rows={result.actual.rows}
                   onLogTrade={handleOpenLogModal}
+                  onLogForDate={handleLogForDate}
                   onEditTrade={handleEditTrade}
                   onDeleteTrade={handleRequestDeleteTrade}
+                  onMarkHoliday={markHoliday}
                 />
               </>
             )}
@@ -187,10 +200,12 @@ const AuthenticatedApp = () => {
             onClose={() => {
               setShowLogTradeModal(false);
               setEditingTrade(null);
+              setPrefillDate(null);
             }}
             onLogTrade={logTrade}
             onDeleteTrade={handleRequestDeleteTrade}
             editingTrade={editingTrade}
+            prefillDate={prefillDate}
             currentCapital={currentCapital}
             capitalUsagePercent={activePlan.capitalUsagePercent}
             risk={activePlan.risk}

@@ -1,18 +1,71 @@
 /**
  * Pure Portfolio Calculation Engine
- * Handles planned simulation, actual tracking (including weekend trades),
- * trading statistics (win rate, avg win/loss, max drawdown), and projections.
+ * Handles planned simulation (skipping holidays & confirmed No Trade days),
+ * actual tracking (including weekend trades & 2-day No Trade threshold),
+ * trading statistics, and projections.
  */
 
 import { MAX_SIMULATION_DAYS } from '../constants';
 import { formatDateToISO, getNextTradingDay, isTradingDay, parseLocalDate } from './dateUtils';
+
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+const NO_TRADE_LAG_DAYS = 2;
+
+/**
+ * Whole calendar day difference: (laterDate - earlierDate) in days
+ */
+export const diffCalendarDays = (laterDate, earlierDate) => {
+  const a = parseLocalDate(laterDate);
+  const b = parseLocalDate(earlierDate);
+  return Math.round((a.getTime() - b.getTime()) / MS_PER_DAY);
+};
+
+/**
+ * Build the set of skipped dates (holidays + weekdays that passed by >= 2 days without a trade)
+ */
+export const getSkippedDatesSet = (startDate, trades = []) => {
+  const skipped = new Set();
+  if (!startDate) return skipped;
+
+  const start = parseLocalDate(startDate);
+  if (isNaN(start.getTime())) return skipped;
+
+  const today = parseLocalDate(new Date());
+  const byDate = {};
+  trades.forEach((t) => {
+    if (t?.date) byDate[t.date] = t;
+  });
+
+  // Add explicit holidays
+  trades.forEach((t) => {
+    if (t?.status === 'holiday' && t.date) {
+      skipped.add(t.date);
+    }
+  });
+
+  // Add past weekdays (>= 2 days ago) with no logged entry
+  const cursor = new Date(start);
+  let safety = 0;
+  while (cursor <= today && safety < MAX_SIMULATION_DAYS) {
+    const dateStr = formatDateToISO(cursor);
+    if (isTradingDay(cursor) && !byDate[dateStr] && diffCalendarDays(today, cursor) >= NO_TRADE_LAG_DAYS) {
+      skipped.add(dateStr);
+    }
+    cursor.setDate(cursor.getDate() + 1);
+    safety++;
+  }
+
+  return skipped;
+};
 
 /**
  * Compute current available capital from initial capital and logged trades
  */
 export const computeCurrentCapital = (initialCapital, trades = []) => {
   let capital = Number(initialCapital) || 0;
-  const sorted = [...trades].sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
+  const sorted = [...trades]
+    .filter((t) => t?.status !== 'holiday')
+    .sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
   for (const trade of sorted) {
     capital += (Number(trade.profit) || 0) - (Number(trade.takeOut) || 0);
   }
@@ -20,10 +73,11 @@ export const computeCurrentCapital = (initialCapital, trades = []) => {
 };
 
 /**
- * Simulate planned trading trajectory
+ * Simulate planned trading trajectory.
+ * Skips weekends, holidays, and confirmed No Trade days so skipped days shift the plan forward.
  */
-export const simulatePlanned = (plan) => {
-  const { startDate, initialCapital, targetValue, targetType, reward, capitalUsagePercent } = plan;
+export const simulatePlanned = (plan, skippedDates = null) => {
+  const { startDate, initialCapital, targetValue, targetType, reward, capitalUsagePercent, trades = [] } = plan;
   if (!startDate || !initialCapital || !targetValue || !reward) return null;
 
   const start = parseLocalDate(startDate);
@@ -38,22 +92,26 @@ export const simulatePlanned = (plan) => {
     return null;
   }
 
+  const skipped = skippedDates || getSkippedDatesSet(startDate, trades);
+
   const rows = [];
   let capital = initial;
   let currentDate = new Date(start);
   let day = 0;
   let totalEarnings = 0;
+  let safety = 0;
 
   const shouldStop = () =>
     targetType === 'capital' ? capital >= target : totalEarnings >= target;
 
-  while (!shouldStop() && day < MAX_SIMULATION_DAYS) {
-    if (!isTradingDay(currentDate)) {
-      currentDate = getNextTradingDay(currentDate, []);
+  while (!shouldStop() && day < MAX_SIMULATION_DAYS && safety < MAX_SIMULATION_DAYS * 3) {
+    safety++;
+    const dateStr = formatDateToISO(currentDate);
+    if (!isTradingDay(currentDate) || skipped.has(dateStr)) {
+      currentDate.setDate(currentDate.getDate() + 1);
       continue;
     }
 
-    const dateStr = formatDateToISO(currentDate);
     const used = capital * capitalUsagePct;
     const profit = used * rewardPct;
 
@@ -70,7 +128,7 @@ export const simulatePlanned = (plan) => {
       cumulativeEarnings: totalEarnings,
     });
 
-    currentDate = getNextTradingDay(currentDate, []);
+    currentDate.setDate(currentDate.getDate() + 1);
     day++;
   }
 
@@ -80,7 +138,10 @@ export const simulatePlanned = (plan) => {
 
 /**
  * Calculate actual results from logged trades.
- * Includes weekend/holiday dates whenever a trade was logged on them.
+ * - Includes weekend/holiday dates if a trade was logged on them.
+ * - Marks past weekdays (>= 2 days old) with no entry as 'no_trade'.
+ * - Does NOT mark today or yesterday (< 2 days old) as 'no_trade'.
+ * - Excludes 'no_trade' and 'holiday' rows from `chartRows`.
  */
 export const calculateActual = (plan) => {
   const { startDate, initialCapital, targetValue, targetType, reward, capitalUsagePercent, trades = [] } = plan;
@@ -104,22 +165,24 @@ export const calculateActual = (plan) => {
 
   const endDate = today > lastTradeDate ? today : lastTradeDate;
 
-  // Build sorted list of dates to include: all trading days in [start, endDate] PLUS any logged trade dates
-  const dateSet = new Set();
+  // Include:
+  // 1) Any date with a logged trade or marked holiday
+  // 2) Any weekday in [start, endDate] that is already >= 2 days old (No Trade)
+  const dateSet = new Set(Object.keys(tradesByDate));
   const cursor = new Date(start);
   let safety = 0;
   while (cursor <= endDate && safety < MAX_SIMULATION_DAYS) {
-    if (isTradingDay(cursor)) {
+    if (isTradingDay(cursor) && diffCalendarDays(today, cursor) >= NO_TRADE_LAG_DAYS) {
       dateSet.add(formatDateToISO(cursor));
     }
     cursor.setDate(cursor.getDate() + 1);
     safety++;
   }
-  Object.keys(tradesByDate).forEach((d) => dateSet.add(d));
 
   const sortedDates = Array.from(dateSet).sort((a, b) => parseLocalDate(a) - parseLocalDate(b));
 
   const rows = [];
+  const chartRows = [];
   let capital = Number(initialCapital);
   let totalEarnings = 0;
   let totalTakeHome = 0;
@@ -128,8 +191,9 @@ export const calculateActual = (plan) => {
   sortedDates.forEach((dateStr, idx) => {
     const trade = tradesByDate[dateStr];
     const day = idx + 1;
+    const isHoliday = trade?.status === 'holiday';
 
-    if (trade) {
+    if (trade && !isHoliday) {
       const profit = Number(trade.profit) || 0;
       const takeOut = Number(trade.takeOut) || 0;
       capital += profit - takeOut;
@@ -137,17 +201,21 @@ export const calculateActual = (plan) => {
       totalTakeHome += takeOut;
       tradingDays++;
 
-      rows.push({
+      const row = {
         day,
         date: dateStr,
         used: Number(trade.used) || 0,
         profit,
         takeOut,
         note: trade.note || '',
+        dayType: trade.dayType || 'regular',
+        status: 'trade',
         hasTrade: true,
         finalCapital: capital,
         cumulativeEarnings: totalEarnings,
-      });
+      };
+      rows.push(row);
+      chartRows.push(row);
     } else {
       rows.push({
         day,
@@ -155,7 +223,9 @@ export const calculateActual = (plan) => {
         used: 0,
         profit: 0,
         takeOut: 0,
-        note: '',
+        note: trade?.note || '',
+        dayType: trade?.dayType || 'regular',
+        status: isHoliday ? 'holiday' : 'no_trade',
         hasTrade: false,
         finalCapital: capital,
         cumulativeEarnings: totalEarnings,
@@ -163,8 +233,10 @@ export const calculateActual = (plan) => {
     }
   });
 
-  // Streak from sorted logged trades
-  const sortedTrades = [...trades].sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
+  // Streak from sorted executed trades (ignore holidays)
+  const sortedTrades = [...trades]
+    .filter((t) => t?.status !== 'holiday')
+    .sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
   let streak = 0;
   for (let i = sortedTrades.length - 1; i >= 0; i--) {
     if ((Number(sortedTrades[i].profit) || 0) > 0) {
@@ -176,8 +248,9 @@ export const calculateActual = (plan) => {
 
   // Forward projection from current state to estimate projectedDays & etaDate
   let projectedDays = tradingDays;
-  let etaDate = sortedDates.length > 0 ? sortedDates[sortedDates.length - 1] : formatDateToISO(today);
+  let etaDate = chartRows.length > 0 ? chartRows[chartRows.length - 1].date : formatDateToISO(today);
   let targetReached = false;
+  const projectedRows = [];
 
   if (targetValue && reward && capitalUsagePercent) {
     const target = Number(targetValue);
@@ -190,14 +263,21 @@ export const calculateActual = (plan) => {
       const rewardPct = Number(reward) / 100;
       let projectedDaysCount = 0;
 
-      const anchorDate = sortedDates.length > 0
-        ? parseLocalDate(sortedDates[sortedDates.length - 1])
-        : today;
-      let projDate = getNextTradingDay(anchorDate > today ? anchorDate : today, []);
+      const anchorDate = chartRows.length > 0
+        ? parseLocalDate(chartRows[chartRows.length - 1].date)
+        : parseLocalDate(startDate);
+      let projDate = chartRows.length > 0
+        ? getNextTradingDay(anchorDate, [])
+        : new Date(anchorDate);
 
-      while (projectedDaysCount < MAX_SIMULATION_DAYS && rewardPct > 0 && capitalUsagePct > 0) {
-        if (!isTradingDay(projDate)) {
-          projDate = getNextTradingDay(projDate, []);
+      const skipped = getSkippedDatesSet(startDate, trades);
+      let projSafety = 0;
+
+      while (projectedDaysCount < MAX_SIMULATION_DAYS && projSafety < MAX_SIMULATION_DAYS * 3 && rewardPct > 0 && capitalUsagePct > 0) {
+        projSafety++;
+        const projDateStr = formatDateToISO(projDate);
+        if (!isTradingDay(projDate) || skipped.has(projDateStr)) {
+          projDate.setDate(projDate.getDate() + 1);
           continue;
         }
         const used = projectedCapital * capitalUsagePct;
@@ -205,12 +285,19 @@ export const calculateActual = (plan) => {
         projectedCapital += profit;
         projectedEarnings += profit;
         projectedDaysCount++;
-        etaDate = formatDateToISO(projDate);
+        etaDate = projDateStr;
+
+        projectedRows.push({
+          date: projDateStr,
+          projectedCapital,
+          projectedProfit: profit,
+          projectedCumulativeEarnings: projectedEarnings,
+        });
 
         if (targetType === 'capital' && projectedCapital >= target) break;
         if (targetType === 'earnings' && projectedEarnings >= target) break;
 
-        projDate = getNextTradingDay(projDate, []);
+        projDate.setDate(projDate.getDate() + 1);
       }
 
       projectedDays = tradingDays + projectedDaysCount;
@@ -221,6 +308,8 @@ export const calculateActual = (plan) => {
 
   return {
     rows,
+    chartRows,
+    projectedRows,
     finalCapital: capital,
     days: tradingDays,
     projectedDays,
@@ -236,7 +325,9 @@ export const calculateActual = (plan) => {
  * Calculate performance stats: Win rate, Avg win, Avg loss, Max Drawdown
  */
 export const calculateTradeStats = (trades = [], initialCapital = 0) => {
-  const sorted = [...trades].sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
+  const sorted = [...trades]
+    .filter((t) => t?.status !== 'holiday')
+    .sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
   const wins = sorted.filter((t) => (Number(t.profit) || 0) > 0);
   const losses = sorted.filter((t) => (Number(t.profit) || 0) < 0);
 
@@ -249,7 +340,6 @@ export const calculateTradeStats = (trades = [], initialCapital = 0) => {
     ? losses.reduce((s, t) => s + Number(t.profit), 0) / losses.length
     : 0;
 
-  // Max drawdown from peak equity
   let equity = Number(initialCapital) || 0;
   let peak = equity;
   let maxDrawdownPct = 0;
@@ -258,7 +348,7 @@ export const calculateTradeStats = (trades = [], initialCapital = 0) => {
     equity += (Number(t.profit) || 0) - (Number(t.takeOut) || 0);
     if (equity > peak) peak = equity;
     if (peak > 0) {
-      const dd = ((equity - peak) / peak) * 100; // negative or 0
+      const dd = ((equity - peak) / peak) * 100;
       if (dd < maxDrawdownPct) maxDrawdownPct = dd;
     }
   }
@@ -275,42 +365,86 @@ export const calculateTradeStats = (trades = [], initialCapital = 0) => {
 };
 
 /**
- * Merge planned and actual rows for charts
+ * Merge planned and actual chart rows (excluding No Trade and Holiday days).
  */
 export const mergePlannedAndActual = (planned, actual) => {
   if (!planned || !actual) return [];
 
-  const actualByDate = {};
-  actual.rows.forEach((row) => {
-    actualByDate[row.date] = row;
-  });
+  const rowMap = new Map();
+  const chartActualRows = actual.chartRows || actual.rows.filter((r) => r.hasTrade);
+  const lastActualRow = chartActualRows.length > 0 ? chartActualRows[chartActualRows.length - 1] : null;
 
-  const mergedRows = planned.rows.map((p) => {
-    const actualRow = actualByDate[p.date];
-    return {
+  planned.rows.forEach((p) => {
+    rowMap.set(p.date, {
       ...p,
       plannedFinal: p.finalCapital,
       plannedProfit: p.profit,
-      actualFinal: actualRow ? actualRow.finalCapital : null,
-      actualProfit: actualRow ? actualRow.profit : null,
-      actualCumulativeEarnings: actualRow ? actualRow.cumulativeEarnings : null,
-    };
+      plannedCumulativeEarnings: p.cumulativeEarnings,
+      actualFinal: null,
+      actualProfit: null,
+      actualCumulativeEarnings: null,
+      projectedCapital: null,
+      projectedProfit: null,
+      projectedCumulativeEarnings: null,
+    });
   });
 
-  actual.rows.forEach((actualRow) => {
-    if (!planned.rows.find((p) => p.date === actualRow.date)) {
-      mergedRows.push({
+  chartActualRows.forEach((actualRow) => {
+    const existing = rowMap.get(actualRow.date);
+    if (existing) {
+      existing.actualFinal = actualRow.finalCapital;
+      existing.actualProfit = actualRow.profit;
+      existing.actualCumulativeEarnings = actualRow.cumulativeEarnings;
+    } else {
+      rowMap.set(actualRow.date, {
         day: actualRow.day,
         date: actualRow.date,
         plannedFinal: null,
         plannedProfit: null,
+        plannedCumulativeEarnings: null,
         actualFinal: actualRow.finalCapital,
         actualProfit: actualRow.profit,
         actualCumulativeEarnings: actualRow.cumulativeEarnings,
+        projectedCapital: null,
+        projectedProfit: null,
+        projectedCumulativeEarnings: null,
       });
     }
   });
 
+  // Connect projected line from the last actual point forward
+  if (lastActualRow && actual.projectedRows?.length) {
+    const anchor = rowMap.get(lastActualRow.date);
+    if (anchor) {
+      anchor.projectedCapital = lastActualRow.finalCapital;
+      anchor.projectedProfit = lastActualRow.profit;
+      anchor.projectedCumulativeEarnings = lastActualRow.cumulativeEarnings;
+    }
+    actual.projectedRows.forEach((proj, idx) => {
+      const existing = rowMap.get(proj.date);
+      if (existing) {
+        existing.projectedCapital = proj.projectedCapital;
+        existing.projectedProfit = proj.projectedProfit;
+        existing.projectedCumulativeEarnings = proj.projectedCumulativeEarnings;
+      } else {
+        rowMap.set(proj.date, {
+          day: (lastActualRow.day || 0) + idx + 1,
+          date: proj.date,
+          plannedFinal: null,
+          plannedProfit: null,
+          plannedCumulativeEarnings: null,
+          actualFinal: null,
+          actualProfit: null,
+          actualCumulativeEarnings: null,
+          projectedCapital: proj.projectedCapital,
+          projectedProfit: proj.projectedProfit,
+          projectedCumulativeEarnings: proj.projectedCumulativeEarnings,
+        });
+      }
+    });
+  }
+
+  const mergedRows = Array.from(rowMap.values());
   mergedRows.sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
   return mergedRows;
 };

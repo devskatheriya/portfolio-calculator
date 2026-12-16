@@ -6,6 +6,7 @@ import {
   setActivePlanIdInFirestore,
   createPlanInFirestore,
   updatePlanInFirestore,
+  changeTradesInFirestore,
   deletePlanInFirestore,
   migrateLocalDataToFirestore,
   normalizeTrade,
@@ -17,7 +18,7 @@ import {
   mergePlannedAndActual,
   getDailyGuidanceForPlan,
 } from '../utils/portfolioEngine';
-import { parseLocalDate, formatDateToISO } from '../utils/dateUtils';
+import { formatDateToISO } from '../utils/dateUtils';
 
 export const usePlansManager = () => {
   const { user } = useAuth();
@@ -49,16 +50,19 @@ export const usePlansManager = () => {
         setSyncMeta(meta);
         setPlansLoading(false);
 
-        // Run one-time local data migration on first snapshot
-        if (migrationAttemptedRef.current !== user.uid) {
+        // Run one-time local data migration, once we have the server's list of plans
+        if (!meta.fromCache && migrationAttemptedRef.current !== user.uid) {
           migrationAttemptedRef.current = user.uid;
           try {
-            const res = await migrateLocalDataToFirestore(user.uid, loadedPlans.length);
+            const res = await migrateLocalDataToFirestore(user.uid, loadedPlans);
             if (res.migrated) {
               setMigrationNotice(`Synced your existing device data into "${res.planName}".`);
             }
           } catch (err) {
             console.error('Migration error:', err);
+            setSyncError(
+              `Could not sync the trades saved on this device (${err.message}). They are still on this device; reload to retry.`
+            );
           }
         }
       },
@@ -87,82 +91,90 @@ export const usePlansManager = () => {
     return found || plans[0];
   }, [plans, activePlanId]);
 
+  // Writes are not awaited (see planService); we only surface the ones that are rejected.
+  const track = useCallback((write) => {
+    write.catch((err) => {
+      console.error('Firestore write failed:', err);
+      setSyncError(`A change could not be saved: ${err.message}`);
+    });
+  }, []);
+
   const selectPlan = useCallback(
-    async (planId) => {
+    (planId) => {
       setActivePlanId(planId);
-      if (user?.uid) {
-        await setActivePlanIdInFirestore(user.uid, planId);
-      }
+      if (user?.uid) track(setActivePlanIdInFirestore(user.uid, planId));
     },
-    [user?.uid]
+    [user?.uid, track]
   );
 
   const createNewPlan = useCallback(
     async (planInput) => {
       if (!user?.uid) return null;
-      const created = await createPlanInFirestore(user.uid, {
+      const { id, saved } = createPlanInFirestore(user.uid, {
         ...planInput,
         planGenerated: true,
         trades: planInput.trades || [],
       });
-      await setActivePlanIdInFirestore(user.uid, created.id);
-      setActivePlanId(created.id);
-      return created;
+      track(saved);
+      selectPlan(id);
+      return { id };
     },
-    [user?.uid]
+    [user?.uid, track, selectPlan]
   );
 
   const updateActivePlan = useCallback(
     async (updates) => {
       if (!user?.uid || !activePlan) return;
-      await updatePlanInFirestore(user.uid, activePlan.id, activePlan, updates);
+      track(updatePlanInFirestore(user.uid, activePlan.id, activePlan, updates));
     },
-    [user?.uid, activePlan]
+    [user?.uid, activePlan, track]
   );
 
   const deletePlanById = useCallback(
     async (planId) => {
       if (!user?.uid) return;
-      await deletePlanInFirestore(user.uid, planId);
+      track(deletePlanInFirestore(user.uid, planId));
       const remaining = plans.filter((p) => p.id !== planId);
-      const nextId = remaining.length > 0 ? remaining[0].id : null;
-      setActivePlanId(nextId);
-      await setActivePlanIdInFirestore(user.uid, nextId);
+      selectPlan(remaining.length > 0 ? remaining[0].id : null);
     },
-    [user?.uid, plans]
+    [user?.uid, plans, track, selectPlan]
   );
 
   const logTrade = useCallback(
     async (tradeData, originalDate = null) => {
       if (!user?.uid || !activePlan) return;
-      const existingTrades = [...(activePlan.trades || [])];
-      const entry = normalizeTrade(tradeData);
-
-      // If editing a trade and date changed, remove old date first
-      const filtered = originalDate && originalDate !== entry.date
-        ? existingTrades.filter((t) => t.date !== originalDate)
-        : existingTrades;
-
-      const idx = filtered.findIndex((t) => t.date === entry.date);
-      if (idx >= 0) {
-        filtered[idx] = entry;
-      } else {
-        filtered.push(entry);
-      }
-
-      filtered.sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
-      await updatePlanInFirestore(user.uid, activePlan.id, activePlan, { trades: filtered });
+      const removeDates = [tradeData.date, ...(originalDate ? [originalDate] : [])];
+      track(changeTradesInFirestore(user.uid, activePlan, { removeDates, add: tradeData }));
     },
-    [user?.uid, activePlan]
+    [user?.uid, activePlan, track]
   );
 
   const deleteTrade = useCallback(
     async (dateStr) => {
       if (!user?.uid || !activePlan) return;
-      const filtered = (activePlan.trades || []).filter((t) => t.date !== dateStr);
-      await updatePlanInFirestore(user.uid, activePlan.id, activePlan, { trades: filtered });
+      track(changeTradesInFirestore(user.uid, activePlan, { removeDates: [dateStr] }));
     },
-    [user?.uid, activePlan]
+    [user?.uid, activePlan, track]
+  );
+
+  const markHoliday = useCallback(
+    async (dateStr) => {
+      if (!user?.uid || !activePlan) return;
+      track(
+        changeTradesInFirestore(user.uid, activePlan, {
+          removeDates: [dateStr],
+          add: {
+            date: dateStr,
+            used: 0,
+            profit: 0,
+            takeOut: 0,
+            status: 'holiday',
+            dayType: 'regular',
+          },
+        })
+      );
+    },
+    [user?.uid, activePlan, track]
   );
 
   const exportBackup = useCallback(() => {
@@ -172,6 +184,7 @@ export const usePlansManager = () => {
       plans: plans.map((p) => {
         const copy = { ...p };
         delete copy.id;
+        delete copy.rawTrades;
         return copy;
       }),
     };
@@ -202,7 +215,7 @@ export const usePlansManager = () => {
       let count = 0;
       let lastCreatedId = null;
       for (const p of importedPlans) {
-        const created = await createPlanInFirestore(user.uid, {
+        const { id, saved } = createPlanInFirestore(user.uid, {
           name: p.name || `Imported Plan ${count + 1}`,
           startDate: p.startDate || formatDateToISO(new Date()),
           targetType: p.targetType === 'earnings' ? 'earnings' : 'capital',
@@ -214,17 +227,17 @@ export const usePlansManager = () => {
           planGenerated: true,
           trades: Array.isArray(p.trades) ? p.trades.map(normalizeTrade) : [],
         });
-        lastCreatedId = created.id;
+        track(saved);
+        lastCreatedId = id;
         count++;
       }
 
       if (lastCreatedId && plans.length === 0) {
-        await setActivePlanIdInFirestore(user.uid, lastCreatedId);
-        setActivePlanId(lastCreatedId);
+        selectPlan(lastCreatedId);
       }
       return count;
     },
-    [user?.uid, plans.length]
+    [user?.uid, plans.length, track, selectPlan]
   );
 
   // Derived calculations for activePlan
@@ -263,6 +276,7 @@ export const usePlansManager = () => {
     deletePlanById,
     logTrade,
     deleteTrade,
+    markHoliday,
     exportBackup,
     importBackup,
   };

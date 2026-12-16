@@ -1,14 +1,15 @@
 import {
   collection,
   doc,
-  addDoc,
   setDoc,
   updateDoc,
   deleteDoc,
   onSnapshot,
   query,
   orderBy,
-  getDoc,
+  writeBatch,
+  arrayUnion,
+  arrayRemove,
 } from 'firebase/firestore';
 import { db } from '../firebase/config';
 import { getFormData, getTradingData } from './storageService';
@@ -20,13 +21,19 @@ const USERS_COLLECTION = 'users';
 /**
  * Normalize a trade entry so it conforms to schema
  */
-export const normalizeTrade = (t) => ({
-  date: String(t.date || ''),
-  used: Number(t.used) || 0,
-  profit: Number(t.profit) || 0,
-  takeOut: Number(t.takeOut) || 0,
-  ...(t.note ? { note: String(t.note).slice(0, 240) } : {}),
-});
+export const normalizeTrade = (t) => {
+  const status = t.status === 'holiday' ? 'holiday' : 'trade';
+  const dayType = ['expiry', 'special'].includes(t.dayType) ? t.dayType : 'regular';
+  return {
+    date: String(t.date || ''),
+    used: status === 'holiday' ? 0 : Number(t.used) || 0,
+    profit: status === 'holiday' ? 0 : Number(t.profit) || 0,
+    takeOut: status === 'holiday' ? 0 : Number(t.takeOut) || 0,
+    status,
+    dayType,
+    ...(t.note ? { note: String(t.note).slice(0, 240) } : {}),
+  };
+};
 
 /**
  * Sanitize plan payload to match Firestore Security Rules
@@ -67,11 +74,16 @@ export const subscribeToPlans = (uid, onPlans, onError) => {
     q,
     { includeMetadataChanges: true },
     (snapshot) => {
-      const plans = snapshot.docs.map((d) => ({
-        id: d.id,
-        ...d.data(),
-        trades: Array.isArray(d.data().trades) ? d.data().trades : [],
-      }));
+      const plans = snapshot.docs.map((d) => {
+        const data = d.data();
+        const rawTrades = Array.isArray(data.trades) ? data.trades : [];
+        // Two devices can log the same date concurrently; the last entry wins.
+        const byDate = new Map(rawTrades.map((t) => [t.date, t]));
+        const trades = [...byDate.values()].sort((a, b) =>
+          String(a.date).localeCompare(String(b.date))
+        );
+        return { id: d.id, ...data, trades, rawTrades };
+      });
       onPlans(plans, {
         fromCache: snapshot.metadata.fromCache,
         hasPendingWrites: snapshot.metadata.hasPendingWrites,
@@ -97,46 +109,34 @@ export const subscribeToUserPrefs = (uid, onPrefs) => {
   );
 };
 
-export const setActivePlanIdInFirestore = async (uid, planId) => {
-  const userRef = doc(db, USERS_COLLECTION, uid);
-  const now = Date.now();
-  const snap = await getDoc(userRef);
+// Firestore applies writes to the local cache immediately, but the returned promises
+// only settle once the server acknowledges them (never, while offline). UI code must
+// not wait on them; it should only attach a .catch() to report rejected writes.
 
-  if (snap.exists()) {
-    await updateDoc(userRef, {
-      activePlanId: planId || null,
-      updatedAt: now,
-    });
-  } else {
-    await setDoc(userRef, {
-      activePlanId: planId || null,
-      createdAt: now,
-      updatedAt: now,
-    });
-  }
-};
+const planRef = (uid, planId) => doc(db, USERS_COLLECTION, uid, PLANS_COLLECTION, planId);
 
-export const createPlanInFirestore = async (uid, planInput) => {
-  const now = Date.now();
-  const payload = buildPlanPayload(planInput, now);
-  const plansRef = collection(db, USERS_COLLECTION, uid, PLANS_COLLECTION);
-  const docRef = await addDoc(plansRef, payload);
-  return { id: docRef.id, ...payload };
-};
-
-export const updatePlanInFirestore = async (uid, planId, existingPlan, updates) => {
-  const planRef = doc(db, USERS_COLLECTION, uid, PLANS_COLLECTION, planId);
-  const now = Date.now();
-  const merged = buildPlanPayload(
-    {
-      ...existingPlan,
-      ...updates,
-      createdAt: existingPlan.createdAt ?? now,
-    },
-    now
+export const setActivePlanIdInFirestore = (uid, planId) =>
+  setDoc(
+    doc(db, USERS_COLLECTION, uid),
+    { activePlanId: planId || null, updatedAt: Date.now() },
+    { merge: true }
   );
-  // Keep createdAt immutable for security rules
-  await updateDoc(planRef, {
+
+export const createPlanInFirestore = (uid, planInput, planId = null) => {
+  const payload = buildPlanPayload(planInput, Date.now());
+  const ref = planId
+    ? planRef(uid, planId)
+    : doc(collection(db, USERS_COLLECTION, uid, PLANS_COLLECTION));
+  return { id: ref.id, saved: setDoc(ref, payload) };
+};
+
+/**
+ * Update plan settings only. `trades` is deliberately never written here, so a device
+ * with a stale copy of the plan cannot overwrite trades logged on another device.
+ */
+export const updatePlanInFirestore = (uid, planId, existingPlan, updates) => {
+  const merged = buildPlanPayload({ ...existingPlan, ...updates }, Date.now());
+  return updateDoc(planRef(uid, planId), {
     name: merged.name,
     startDate: merged.startDate,
     targetType: merged.targetType,
@@ -146,20 +146,31 @@ export const updatePlanInFirestore = async (uid, planId, existingPlan, updates) 
     reward: merged.reward,
     capitalUsagePercent: merged.capitalUsagePercent,
     planGenerated: merged.planGenerated,
-    trades: merged.trades,
-    updatedAt: now,
+    updatedAt: merged.updatedAt,
   });
 };
 
-export const deletePlanInFirestore = async (uid, planId) => {
-  const planRef = doc(db, USERS_COLLECTION, uid, PLANS_COLLECTION, planId);
-  await deleteDoc(planRef);
+/**
+ * Add, replace or remove individual trades using atomic array operations, which merge
+ * with changes made on other devices instead of replacing the whole array.
+ */
+export const changeTradesInFirestore = (uid, plan, { removeDates = [], add = null }) => {
+  const ref = planRef(uid, plan.id);
+  const batch = writeBatch(db);
+  const stale = (plan.rawTrades || []).filter((t) => removeDates.includes(t.date));
+  if (stale.length) batch.update(ref, { trades: arrayRemove(...stale) });
+  if (add) batch.update(ref, { trades: arrayUnion(normalizeTrade(add)) });
+  batch.update(ref, { updatedAt: Date.now() });
+  return batch.commit();
 };
+
+export const deletePlanInFirestore = (uid, planId) => deleteDoc(planRef(uid, planId));
 
 /**
  * Migrate any existing localStorage data (from before Firebase login) into Firestore once per device+uid.
  */
-export const migrateLocalDataToFirestore = async (uid, existingPlansCount) => {
+export const migrateLocalDataToFirestore = async (uid, existingPlans) => {
+  const existingPlansCount = existingPlans.length;
   const migrationKey = `migratedUid_${uid}`;
   if (localStorage.getItem(migrationKey) === 'true') {
     return { migrated: false };
@@ -179,8 +190,20 @@ export const migrateLocalDataToFirestore = async (uid, existingPlansCount) => {
     return { migrated: false };
   }
 
+  // A fixed id per device makes this safe to retry: if the app was closed after the
+  // write reached the server but before we recorded that, we find the plan and stop.
+  let planId = localStorage.getItem('localMigrationPlanId');
+  if (!planId) {
+    planId = `device-${crypto.randomUUID()}`;
+    localStorage.setItem('localMigrationPlanId', planId);
+  }
+  if (existingPlans.some((p) => p.id === planId)) {
+    localStorage.setItem(migrationKey, 'true');
+    return { migrated: false };
+  }
+
   const planName = existingPlansCount === 0 ? 'My Trading Plan' : 'Imported Device Plan';
-  const created = await createPlanInFirestore(uid, {
+  const { saved } = createPlanInFirestore(uid, {
     name: planName,
     startDate: formData.startDate || tradingData.startDate || formatDateToISO(new Date()),
     targetType: formData.targetType === 'earnings' ? 'earnings' : 'capital',
@@ -191,12 +214,13 @@ export const migrateLocalDataToFirestore = async (uid, existingPlansCount) => {
     capitalUsagePercent: Number(formData.capitalUsagePercent) || 50,
     planGenerated: true,
     trades: (tradingData?.trades || []).map(normalizeTrade),
-  });
+  }, planId);
+  await saved;
 
   if (existingPlansCount === 0) {
-    await setActivePlanIdInFirestore(uid, created.id);
+    await setActivePlanIdInFirestore(uid, planId);
   }
 
   localStorage.setItem(migrationKey, 'true');
-  return { migrated: true, planId: created.id, planName };
+  return { migrated: true, planId, planName };
 };

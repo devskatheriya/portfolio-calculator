@@ -221,8 +221,15 @@ export const PlanFormModal = ({ isOpen, mode = 'edit', initialPlan, onClose, onS
     capitalUsagePercent: '50',
   });
 
+  // Fill the form once per opening, so incoming sync updates don't overwrite typing.
+  const populatedRef = useRef(false);
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      populatedRef.current = false;
+      return;
+    }
+    if (populatedRef.current) return;
+    populatedRef.current = true;
     if (mode === 'edit' && initialPlan) {
       setForm({
         name: initialPlan.name || 'My Trading Plan',

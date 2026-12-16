@@ -22,8 +22,9 @@ const CustomTooltip = ({ active, payload }) => {
   if (!active || !payload || !payload.length) return null;
 
   const data = payload[0].payload;
-  const plannedProfit = payload.find(p => p.dataKey === 'plannedProfit')?.value || 0;
-  const actualProfit = payload.find(p => p.dataKey === 'actualProfit')?.value || 0;
+  const plannedProfit = payload.find((p) => p.dataKey === 'plannedProfit')?.value;
+  const actualProfit = payload.find((p) => p.dataKey === 'actualProfit')?.value;
+  const projectedProfit = payload.find((p) => p.dataKey === 'projectedProfit')?.value;
 
   return (
     <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700/50 rounded-lg shadow-xl p-4 min-w-[200px]">
@@ -39,28 +40,44 @@ const CustomTooltip = ({ active, payload }) => {
         </div>
 
         <div className="space-y-2 pt-1">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-              <span className="text-xs text-slate-400">Actual Profit</span>
+          {actualProfit !== undefined && actualProfit !== null && (
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+                <span className="text-xs text-slate-400">Actual Profit</span>
+              </div>
+              <span className={`text-sm font-semibold ${actualProfit >= 0 ? 'text-blue-400' : 'text-red-400'}`}>
+                {formatCurrency(actualProfit)}
+              </span>
             </div>
-            <span className={`text-sm font-semibold ${actualProfit >= 0 ? 'text-blue-400' : 'text-red-400'}`}>
-              {formatCurrency(actualProfit)}
-            </span>
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
-              <span className="text-xs text-slate-400">Planned Profit</span>
+          )}
+
+          {projectedProfit !== undefined && projectedProfit !== null && (
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-amber-400"></div>
+                <span className="text-xs text-slate-400">Projected Profit</span>
+              </div>
+              <span className="text-sm font-semibold text-amber-400">
+                {formatCurrency(projectedProfit)}
+              </span>
             </div>
-            <span className={`text-sm font-semibold ${plannedProfit >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-              {formatCurrency(plannedProfit)}
-            </span>
-          </div>
+          )}
+
+          {plannedProfit !== undefined && plannedProfit !== null && (
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
+                <span className="text-xs text-slate-400">Planned Profit</span>
+              </div>
+              <span className={`text-sm font-semibold ${plannedProfit >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                {formatCurrency(plannedProfit)}
+              </span>
+            </div>
+          )}
         </div>
 
-        {actualProfit !== plannedProfit && (
+        {actualProfit !== undefined && actualProfit !== null && plannedProfit !== undefined && plannedProfit !== null && actualProfit !== plannedProfit && (
           <div className="mt-2 pt-2 border-t border-slate-700/50">
             <div className={`text-xs font-medium ${actualProfit > plannedProfit ? 'text-emerald-400' : 'text-orange-400'}`}>
               {actualProfit > plannedProfit ? '+' : ''}{formatCurrency(actualProfit - plannedProfit)} {actualProfit > plannedProfit ? 'better' : 'worse'}
@@ -105,8 +122,9 @@ export const EarningChart = ({ data, embedded = false }) => {
             stroke="#34d399"
             strokeWidth={3}
             name="Planned Profit"
-            dot={{ r: 3, fill: '#34d399' }}
-            activeDot={{ r: 6 }}
+            dot={false}
+            activeDot={{ r: 5 }}
+            connectNulls
           />
           <Line
             type="monotone"
@@ -116,6 +134,18 @@ export const EarningChart = ({ data, embedded = false }) => {
             name="Actual Profit"
             dot={{ r: 3, fill: '#60a5fa' }}
             activeDot={{ r: 6 }}
+            connectNulls
+          />
+          <Line
+            type="monotone"
+            dataKey="projectedProfit"
+            stroke="#fbbf24"
+            strokeWidth={2.5}
+            strokeDasharray="6 4"
+            name="Projected Profit"
+            dot={false}
+            activeDot={{ r: 5 }}
+            connectNulls
           />
         </LineChart>
       </ResponsiveContainer>

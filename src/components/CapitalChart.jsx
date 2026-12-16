@@ -22,8 +22,9 @@ const CustomTooltip = ({ active, payload }) => {
   if (!active || !payload || !payload.length) return null;
 
   const data = payload[0].payload;
-  const plannedValue = payload.find(p => p.dataKey === 'plannedFinal')?.value || 0;
-  const actualValue = payload.find(p => p.dataKey === 'actualFinal')?.value || 0;
+  const plannedValue = payload.find((p) => p.dataKey === 'plannedFinal')?.value;
+  const actualValue = payload.find((p) => p.dataKey === 'actualFinal')?.value;
+  const projectedValue = payload.find((p) => p.dataKey === 'projectedCapital')?.value;
 
   return (
     <div className="bg-slate-900/95 backdrop-blur-md border border-slate-700/50 rounded-lg shadow-xl p-4 min-w-[200px]">
@@ -39,24 +40,38 @@ const CustomTooltip = ({ active, payload }) => {
         </div>
 
         <div className="space-y-2 pt-1">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-              <span className="text-xs text-slate-400">Actual</span>
+          {actualValue !== undefined && actualValue !== null && (
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+                <span className="text-xs text-slate-400">Actual</span>
+              </div>
+              <span className="text-sm font-semibold text-blue-400">{formatCurrency(actualValue)}</span>
             </div>
-            <span className="text-sm font-semibold text-blue-400">{formatCurrency(actualValue)}</span>
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
-              <span className="text-xs text-slate-400">Planned</span>
+          )}
+
+          {projectedValue !== undefined && projectedValue !== null && (
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-amber-400"></div>
+                <span className="text-xs text-slate-400">Projected</span>
+              </div>
+              <span className="text-sm font-semibold text-amber-400">{formatCurrency(projectedValue)}</span>
             </div>
-            <span className="text-sm font-semibold text-emerald-400">{formatCurrency(plannedValue)}</span>
-          </div>
+          )}
+
+          {plannedValue !== undefined && plannedValue !== null && (
+            <div className="flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-emerald-500"></div>
+                <span className="text-xs text-slate-400">Planned</span>
+              </div>
+              <span className="text-sm font-semibold text-emerald-400">{formatCurrency(plannedValue)}</span>
+            </div>
+          )}
         </div>
 
-        {actualValue > plannedValue && (
+        {actualValue > plannedValue && plannedValue !== undefined && plannedValue !== null && (
           <div className="mt-2 pt-2 border-t border-slate-700/50">
             <div className="text-xs text-emerald-400 font-medium">
               +{formatCurrency(actualValue - plannedValue)} ahead
@@ -101,8 +116,9 @@ export const CapitalChart = ({ data, embedded = false }) => {
             stroke="#34d399"
             strokeWidth={3}
             name="Planned"
-            dot={{ r: 3, fill: '#34d399' }}
-            activeDot={{ r: 6 }}
+            dot={false}
+            activeDot={{ r: 5 }}
+            connectNulls
           />
           <Line
             type="monotone"
@@ -112,6 +128,18 @@ export const CapitalChart = ({ data, embedded = false }) => {
             name="Actual"
             dot={{ r: 3, fill: '#60a5fa' }}
             activeDot={{ r: 6 }}
+            connectNulls
+          />
+          <Line
+            type="monotone"
+            dataKey="projectedCapital"
+            stroke="#fbbf24"
+            strokeWidth={2.5}
+            strokeDasharray="6 4"
+            name="Projected"
+            dot={false}
+            activeDot={{ r: 5 }}
+            connectNulls
           />
         </LineChart>
       </ResponsiveContainer>

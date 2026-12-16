@@ -2,12 +2,19 @@ import React, { useState, useEffect, useRef } from 'react';
 import { formatDateToISO } from '../utils/dateUtils';
 import { formatCurrency } from '../utils/formatters';
 
+const DAY_TYPES = [
+  { id: 'regular', label: 'Regular' },
+  { id: 'expiry', label: 'Expiry' },
+  { id: 'special', label: 'Special' },
+];
+
 export const LogTradeModal = ({
   isOpen,
   onClose,
   onLogTrade,
   onDeleteTrade,
   editingTrade = null,
+  prefillDate = null,
   currentCapital,
   capitalUsagePercent,
   risk,
@@ -17,8 +24,10 @@ export const LogTradeModal = ({
   const dialogRef = useRef(null);
   const [date, setDate] = useState(formatDateToISO(new Date()));
   const [used, setUsed] = useState('');
-  const [profit, setProfit] = useState('');
+  const [pnlType, setPnlType] = useState('profit'); // 'profit' | 'loss'
+  const [amount, setAmount] = useState('');
   const [takeOut, setTakeOut] = useState('0');
+  const [dayType, setDayType] = useState('regular');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -33,25 +42,15 @@ export const LogTradeModal = ({
     }
   }, [isOpen]);
 
-  // Populate fields when opened
-  useEffect(() => {
-    if (!isOpen) return;
-    if (editingTrade) {
-      setDate(editingTrade.date);
-      setUsed(editingTrade.used?.toString() ?? '');
-      setProfit(editingTrade.profit?.toString() ?? '');
-      setTakeOut(editingTrade.takeOut?.toString() ?? '0');
-      setNote(editingTrade.note || '');
-      return;
-    }
-
-    const today = formatDateToISO(new Date());
-    setDate(today);
-    const existing = existingTrades?.find((t) => t.date === today);
-    if (existing) {
+  const applyExistingOrDefault = (targetDate) => {
+    const existing = existingTrades?.find((t) => t.date === targetDate);
+    if (existing && existing.status !== 'holiday') {
+      const p = Number(existing.profit) || 0;
       setUsed(existing.used?.toString() || '');
-      setProfit(existing.profit?.toString() || '');
+      setPnlType(p < 0 ? 'loss' : 'profit');
+      setAmount(Math.abs(p).toString());
       setTakeOut(existing.takeOut?.toString() || '0');
+      setDayType(existing.dayType || 'regular');
       setNote(existing.note || '');
     } else {
       const suggested =
@@ -59,37 +58,47 @@ export const LogTradeModal = ({
           ? Math.floor((currentCapital * Number(capitalUsagePercent)) / 100)
           : '';
       setUsed(suggested ? suggested.toString() : '');
-      setProfit('');
+      setPnlType('profit');
+      setAmount('');
       setTakeOut('0');
-      setNote('');
-    }
-  }, [isOpen, editingTrade, currentCapital, capitalUsagePercent, existingTrades]);
-
-  // When date changes in non-editing mode, prefill if trade exists for that date
-  const handleDateChange = (newDate) => {
-    setDate(newDate);
-    if (editingTrade) return;
-    const existing = existingTrades?.find((t) => t.date === newDate);
-    if (existing) {
-      setUsed(existing.used?.toString() || '');
-      setProfit(existing.profit?.toString() || '');
-      setTakeOut(existing.takeOut?.toString() || '0');
-      setNote(existing.note || '');
-    } else {
-      const suggested =
-        currentCapital && capitalUsagePercent
-          ? Math.floor((currentCapital * Number(capitalUsagePercent)) / 100)
-          : '';
-      setUsed(suggested ? suggested.toString() : '');
-      setProfit('');
-      setTakeOut('0');
+      setDayType('regular');
       setNote('');
     }
   };
 
+  // Populate fields when opened
+  useEffect(() => {
+    if (!isOpen) return;
+    if (editingTrade && editingTrade.status !== 'holiday') {
+      const p = Number(editingTrade.profit) || 0;
+      setDate(editingTrade.date);
+      setUsed(editingTrade.used?.toString() ?? '');
+      setPnlType(p < 0 ? 'loss' : 'profit');
+      setAmount(Math.abs(p).toString());
+      setTakeOut(editingTrade.takeOut?.toString() ?? '0');
+      setDayType(editingTrade.dayType || 'regular');
+      setNote(editingTrade.note || '');
+      return;
+    }
+
+    const targetDate = prefillDate || editingTrade?.date || formatDateToISO(new Date());
+    setDate(targetDate);
+    applyExistingOrDefault(targetDate);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, editingTrade, prefillDate]);
+
+  const handleDateChange = (newDate) => {
+    setDate(newDate);
+    if (editingTrade && editingTrade.status !== 'holiday') return;
+    applyExistingOrDefault(newDate);
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!date || used === '' || profit === '') return;
+    if (!date || used === '' || amount === '') return;
+
+    const absVal = Math.abs(Number(amount) || 0);
+    const signedProfit = pnlType === 'loss' ? -absVal : absVal;
 
     setSaving(true);
     try {
@@ -97,8 +106,10 @@ export const LogTradeModal = ({
         {
           date,
           used: Number(used),
-          profit: Number(profit),
+          profit: signedProfit,
           takeOut: Number(takeOut) || 0,
+          status: 'trade',
+          dayType,
           note: note.trim(),
         },
         editingTrade ? editingTrade.date : null
@@ -129,7 +140,7 @@ export const LogTradeModal = ({
       <div className="flex items-center justify-between mb-4">
         <h1 id="log-trade-dialog-title" className="text-lg sm:text-xl font-semibold text-slate-100 flex items-center gap-2">
           <span className="w-1 h-6 bg-gradient-to-b from-emerald-400 to-cyan-500 rounded-full"></span>
-          {editingTrade ? 'Edit Trade' : 'Log Trade'}
+          {editingTrade && editingTrade.status !== 'holiday' ? 'Edit Trade' : 'Log Trade'}
         </h1>
         <button
           type="button"
@@ -142,17 +153,45 @@ export const LogTradeModal = ({
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1.5">
-            Date <span className="text-red-400">*</span>
-          </label>
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => handleDateChange(e.target.value)}
-            className="w-full px-4 py-2 bg-slate-900/60 text-white rounded-lg border border-slate-700/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-            required
-          />
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-1.5">
+              Date <span className="text-red-400">*</span>
+            </label>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => handleDateChange(e.target.value)}
+              className="w-full px-3 py-2 bg-slate-900/60 text-white rounded-lg border border-slate-700/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/50 text-sm"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-slate-300 mb-1.5">
+              Day Type
+            </label>
+            <div className="grid grid-cols-3 gap-1 bg-slate-900/60 p-1 rounded-lg border border-slate-700/60">
+              {DAY_TYPES.map((dt) => (
+                <button
+                  key={dt.id}
+                  type="button"
+                  onClick={() => setDayType(dt.id)}
+                  className={`py-1.5 rounded-md text-xs font-medium transition-colors ${
+                    dayType === dt.id
+                      ? dt.id === 'expiry'
+                        ? 'bg-purple-500/30 text-purple-200 border border-purple-500/50'
+                        : dt.id === 'special'
+                        ? 'bg-amber-500/30 text-amber-200 border border-amber-500/50'
+                        : 'bg-cyan-500/25 text-cyan-200 border border-cyan-500/40'
+                      : 'text-slate-400 hover:text-slate-200'
+                  }`}
+                >
+                  {dt.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <div>
@@ -175,19 +214,68 @@ export const LogTradeModal = ({
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-slate-300 mb-1.5">
-            Profit/Loss (₹) <span className="text-red-400">*</span>
-          </label>
-          <input
-            type="number"
-            value={profit}
-            onChange={(e) => setProfit(e.target.value)}
-            autoFocus
-            className="w-full px-4 py-2 bg-slate-900/60 text-white rounded-lg border border-slate-700/60 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
-            placeholder={`Target: ${formatCurrency(targetProfit)}`}
-            step="any"
-            required
-          />
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-sm font-medium text-slate-300">
+              Profit / Loss (₹) <span className="text-red-400">*</span>
+            </label>
+            <div className="inline-flex rounded-lg bg-slate-900/70 p-0.5 border border-slate-700/60">
+              <button
+                type="button"
+                onClick={() => setPnlType('profit')}
+                className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
+                  pnlType === 'profit'
+                    ? 'bg-emerald-500 text-white shadow'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                + Profit
+              </button>
+              <button
+                type="button"
+                onClick={() => setPnlType('loss')}
+                className={`px-3 py-1 rounded-md text-xs font-semibold transition-colors ${
+                  pnlType === 'loss'
+                    ? 'bg-red-500 text-white shadow'
+                    : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                - Loss
+              </button>
+            </div>
+          </div>
+
+          <div className="relative">
+            <span
+              className={`absolute left-3.5 top-1/2 -translate-y-1/2 font-mono font-bold text-sm ${
+                pnlType === 'loss' ? 'text-red-400' : 'text-emerald-400'
+              }`}
+            >
+              {pnlType === 'loss' ? '-₹' : '+₹'}
+            </span>
+            <input
+              type="number"
+              value={amount}
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val.startsWith('-')) {
+                  setPnlType('loss');
+                  setAmount(val.slice(1));
+                } else {
+                  setAmount(val);
+                }
+              }}
+              autoFocus
+              min="0"
+              step="any"
+              className={`w-full pl-10 pr-4 py-2 bg-slate-900/60 text-white rounded-lg border focus:outline-none focus:ring-2 ${
+                pnlType === 'loss'
+                  ? 'border-red-500/40 focus:ring-red-500/40'
+                  : 'border-emerald-500/40 focus:ring-emerald-500/40'
+              }`}
+              placeholder={pnlType === 'loss' ? `Max Loss: ${maxLoss}` : `Target: ${targetProfit}`}
+              required
+            />
+          </div>
           <div className="flex gap-4 mt-1 text-xs">
             <span className="text-slate-400">Target: {formatCurrency(targetProfit)}</span>
             <span className="text-red-400">Max Loss: {formatCurrency(maxLoss)}</span>
@@ -219,13 +307,13 @@ export const LogTradeModal = ({
             value={note}
             onChange={(e) => setNote(e.target.value)}
             maxLength={240}
-            placeholder="e.g., followed setup, revenge trade, breakout..."
+            placeholder="e.g., followed setup, expiry scalp, muhurat..."
             className="w-full px-4 py-2 bg-slate-900/60 text-white rounded-lg border border-slate-700/60 placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/50"
           />
         </div>
 
         <div className="flex gap-2.5 pt-2">
-          {editingTrade && onDeleteTrade && (
+          {editingTrade && editingTrade.status !== 'holiday' && onDeleteTrade && (
             <button
               type="button"
               onClick={() => {
@@ -249,7 +337,7 @@ export const LogTradeModal = ({
             disabled={saving}
             className="flex-1 px-4 py-2 bg-gradient-to-r from-emerald-500 to-cyan-500 text-white font-semibold rounded-lg hover:shadow-lg transition-all text-sm disabled:opacity-60"
           >
-            {saving ? 'Saving...' : editingTrade ? 'Update Trade' : 'Log Trade'}
+            {saving ? 'Saving...' : editingTrade && editingTrade.status !== 'holiday' ? 'Update Trade' : 'Log Trade'}
           </button>
         </div>
       </form>
