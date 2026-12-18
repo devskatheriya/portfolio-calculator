@@ -21,6 +21,11 @@ export const diffCalendarDays = (laterDate, earlierDate) => {
 };
 
 /**
+ * True for an entry with a real result (not a holiday or a "no trade" mark)
+ */
+export const isExecutedTrade = (t) => Boolean(t) && t.status !== 'holiday' && t.status !== 'no_trade';
+
+/**
  * Build the set of skipped dates (holidays + weekdays that passed by >= 2 days without a trade)
  */
 export const getSkippedDatesSet = (startDate, trades = []) => {
@@ -36,9 +41,9 @@ export const getSkippedDatesSet = (startDate, trades = []) => {
     if (t?.date) byDate[t.date] = t;
   });
 
-  // Add explicit holidays
+  // Add explicit holidays and "no trade" days
   trades.forEach((t) => {
-    if (t?.status === 'holiday' && t.date) {
+    if (t?.date && !isExecutedTrade(t)) {
       skipped.add(t.date);
     }
   });
@@ -64,7 +69,7 @@ export const getSkippedDatesSet = (startDate, trades = []) => {
 export const computeCurrentCapital = (initialCapital, trades = []) => {
   let capital = Number(initialCapital) || 0;
   const sorted = [...trades]
-    .filter((t) => t?.status !== 'holiday')
+    .filter(isExecutedTrade)
     .sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
   for (const trade of sorted) {
     capital += (Number(trade.profit) || 0) - (Number(trade.takeOut) || 0);
@@ -193,7 +198,7 @@ export const calculateActual = (plan) => {
     const day = idx + 1;
     const isHoliday = trade?.status === 'holiday';
 
-    if (trade && !isHoliday) {
+    if (isExecutedTrade(trade)) {
       const profit = Number(trade.profit) || 0;
       const takeOut = Number(trade.takeOut) || 0;
       capital += profit - takeOut;
@@ -235,7 +240,7 @@ export const calculateActual = (plan) => {
 
   // Streak from sorted executed trades (ignore holidays)
   const sortedTrades = [...trades]
-    .filter((t) => t?.status !== 'holiday')
+    .filter(isExecutedTrade)
     .sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
   let streak = 0;
   for (let i = sortedTrades.length - 1; i >= 0; i--) {
@@ -326,7 +331,7 @@ export const calculateActual = (plan) => {
  */
 export const calculateTradeStats = (trades = [], initialCapital = 0) => {
   const sorted = [...trades]
-    .filter((t) => t?.status !== 'holiday')
+    .filter(isExecutedTrade)
     .sort((a, b) => parseLocalDate(a.date) - parseLocalDate(b.date));
   const wins = sorted.filter((t) => (Number(t.profit) || 0) > 0);
   const losses = sorted.filter((t) => (Number(t.profit) || 0) < 0);

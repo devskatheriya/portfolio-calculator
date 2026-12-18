@@ -157,20 +157,14 @@ export const usePlansManager = () => {
     [user?.uid, activePlan, track]
   );
 
-  const markHoliday = useCallback(
-    async (dateStr) => {
+  // Mark a day without a result: a market holiday or a deliberate "no trade"
+  const markDay = useCallback(
+    async (dateStr, status) => {
       if (!user?.uid || !activePlan) return;
       track(
         changeTradesInFirestore(user.uid, activePlan, {
           removeDates: [dateStr],
-          add: {
-            date: dateStr,
-            used: 0,
-            profit: 0,
-            takeOut: 0,
-            status: 'holiday',
-            dayType: 'regular',
-          },
+          add: { date: dateStr, used: 0, profit: 0, takeOut: 0, status, dayType: 'regular' },
         })
       );
     },
@@ -276,7 +270,7 @@ export const usePlansManager = () => {
     deletePlanById,
     logTrade,
     deleteTrade,
-    markHoliday,
+    markDay,
     exportBackup,
     importBackup,
   };

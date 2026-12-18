@@ -22,13 +22,14 @@ const USERS_COLLECTION = 'users';
  * Normalize a trade entry so it conforms to schema
  */
 export const normalizeTrade = (t) => {
-  const status = t.status === 'holiday' ? 'holiday' : 'trade';
+  const status = ['holiday', 'no_trade'].includes(t.status) ? t.status : 'trade';
+  const isTrade = status === 'trade';
   const dayType = ['expiry', 'special'].includes(t.dayType) ? t.dayType : 'regular';
   return {
     date: String(t.date || ''),
-    used: status === 'holiday' ? 0 : Number(t.used) || 0,
-    profit: status === 'holiday' ? 0 : Number(t.profit) || 0,
-    takeOut: status === 'holiday' ? 0 : Number(t.takeOut) || 0,
+    used: isTrade ? Number(t.used) || 0 : 0,
+    profit: isTrade ? Number(t.profit) || 0 : 0,
+    takeOut: isTrade ? Number(t.takeOut) || 0 : 0,
     status,
     dayType,
     ...(t.note ? { note: String(t.note).slice(0, 240) } : {}),

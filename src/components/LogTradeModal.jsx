@@ -1,12 +1,21 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { formatDateToISO } from '../utils/dateUtils';
-import { formatCurrency } from '../utils/formatters';
+import { formatCurrency, formatTradingDate } from '../utils/formatters';
+import { isExecutedTrade } from '../utils/portfolioEngine';
+import { Icon } from './ui';
 
 const DAY_TYPES = [
   { id: 'regular', label: 'Regular' },
   { id: 'expiry', label: 'Expiry' },
   { id: 'special', label: 'Special' },
 ];
+
+// Open the extra fields when an entry already uses any of them
+const hasExtras = (trade) =>
+  Boolean(trade.note) || Number(trade.takeOut) > 0 || (trade.dayType || 'regular') !== 'regular';
+
+const netChange = (trade) =>
+  isExecutedTrade(trade) ? (Number(trade.profit) || 0) - (Number(trade.takeOut) || 0) : 0;
 
 export const LogTradeModal = ({
   isOpen,
@@ -17,8 +26,6 @@ export const LogTradeModal = ({
   prefillDate = null,
   currentCapital,
   capitalUsagePercent,
-  risk,
-  reward,
   existingTrades,
 }) => {
   const dialogRef = useRef(null);
@@ -30,6 +37,9 @@ export const LogTradeModal = ({
   const [dayType, setDayType] = useState('regular');
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [showDate, setShowDate] = useState(false);
+  const [showMore, setShowMore] = useState(false);
+  const amountRef = useRef(null);
 
   // Manage native dialog open/close
   useEffect(() => {
@@ -37,6 +47,7 @@ export const LogTradeModal = ({
     if (!dialog) return;
     if (isOpen && !dialog.open) {
       dialog.showModal();
+      amountRef.current?.focus();
     } else if (!isOpen && dialog.open) {
       dialog.close();
     }
@@ -44,7 +55,7 @@ export const LogTradeModal = ({
 
   const applyExistingOrDefault = (targetDate) => {
     const existing = existingTrades?.find((t) => t.date === targetDate);
-    if (existing && existing.status !== 'holiday') {
+    if (isExecutedTrade(existing)) {
       const p = Number(existing.profit) || 0;
       setUsed(existing.used?.toString() || '');
       setPnlType(p < 0 ? 'loss' : 'profit');
@@ -52,6 +63,7 @@ export const LogTradeModal = ({
       setTakeOut(existing.takeOut?.toString() || '0');
       setDayType(existing.dayType || 'regular');
       setNote(existing.note || '');
+      setShowMore(hasExtras(existing));
     } else {
       const suggested =
         currentCapital && capitalUsagePercent
@@ -63,13 +75,15 @@ export const LogTradeModal = ({
       setTakeOut('0');
       setDayType('regular');
       setNote('');
+      setShowMore(false);
     }
   };
 
   // Populate fields when opened
   useEffect(() => {
     if (!isOpen) return;
-    if (editingTrade && editingTrade.status !== 'holiday') {
+    setShowDate(false);
+    if (isExecutedTrade(editingTrade)) {
       const p = Number(editingTrade.profit) || 0;
       setDate(editingTrade.date);
       setUsed(editingTrade.used?.toString() ?? '');
@@ -78,6 +92,7 @@ export const LogTradeModal = ({
       setTakeOut(editingTrade.takeOut?.toString() ?? '0');
       setDayType(editingTrade.dayType || 'regular');
       setNote(editingTrade.note || '');
+      setShowMore(hasExtras(editingTrade));
       return;
     }
 
@@ -89,7 +104,7 @@ export const LogTradeModal = ({
 
   const handleDateChange = (newDate) => {
     setDate(newDate);
-    if (editingTrade && editingTrade.status !== 'holiday') return;
+    if (isExecutedTrade(editingTrade)) return;
     applyExistingOrDefault(newDate);
   };
 
@@ -124,8 +139,19 @@ export const LogTradeModal = ({
     currentCapital && capitalUsagePercent
       ? Math.floor((currentCapital * Number(capitalUsagePercent)) / 100)
       : 0;
-  const maxLoss = used && risk ? Math.floor((Number(used) * Number(risk)) / 100) : 0;
-  const targetProfit = used && reward ? Math.floor((Number(used) * Number(reward)) / 100) : 0;
+  const isEditing = Boolean(isExecutedTrade(editingTrade));
+  const isLoss = pnlType === 'loss';
+  const dateLabel = date === formatDateToISO(new Date()) ? `Today, ${formatTradingDate(date)}` : formatTradingDate(date);
+
+  // Capital once this entry is saved, after taking out whatever it replaces
+  const replaced = existingTrades?.find((t) => t.date === date);
+  const moved = editingTrade && editingTrade.date !== date ? netChange(editingTrade) : 0;
+  const capitalAfter =
+    (Number(currentCapital) || 0) -
+    netChange(replaced) -
+    moved +
+    (isLoss ? -1 : 1) * (Number(amount) || 0) -
+    (Number(takeOut) || 0);
 
   return (
     <dialog
@@ -135,213 +161,165 @@ export const LogTradeModal = ({
         e.preventDefault();
         onClose();
       }}
-      className="m-auto rounded-2xl bg-slate-900 border border-slate-700/80 ring-1 ring-white/5 text-slate-100 p-5 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.85)] w-[calc(100%-2rem)] max-w-md"
+      className="sheet mt-auto mb-0 mx-0 w-full max-w-full rounded-t-2xl sm:m-auto sm:max-w-sm sm:rounded-2xl"
     >
-      <div className="flex items-center justify-between mb-5">
-        <h1 id="log-trade-dialog-title" className="text-base sm:text-lg font-semibold text-white flex items-center gap-2.5">
-          <span className="w-1 h-5 bg-emerald-400 rounded-full" />
-          {editingTrade && editingTrade.status !== 'holiday' ? 'Edit Trade' : 'Log Trade'}
+      <div className="flex items-center justify-between gap-2 mb-3">
+        <h1 id="log-trade-dialog-title" className="text-sm font-medium">
+          {dateLabel}
         </h1>
-        <button
-          type="button"
-          onClick={onClose}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
-          aria-label="Close"
-        >
-          <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M18 6L6 18M6 6l12 12" />
-          </svg>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button type="button" onClick={() => setShowDate((prev) => !prev)} aria-expanded={showDate} className="chip">
+            Change date
+          </button>
+          <button type="button" onClick={onClose} aria-label="Close" className="p-1.5 text-muted cursor-pointer">
+            <Icon name="close" />
+          </button>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              Date <span className="text-red-400">*</span>
-            </label>
-            <input
-              type="date"
-              value={date}
-              onChange={(e) => handleDateChange(e.target.value)}
-              className="w-full px-3.5 py-2.5 bg-slate-950/80 text-slate-100 rounded-xl border border-slate-700/70 focus:outline-none focus:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500/20 text-sm transition-colors"
-              required
-            />
-          </div>
+      <form onSubmit={handleSubmit}>
+        {showDate && (
+          <input
+            type="date"
+            aria-label="Date"
+            value={date}
+            onChange={(e) => handleDateChange(e.target.value)}
+            className="field mb-3"
+            required
+          />
+        )}
 
-          <div>
-            <label className="block text-xs font-medium text-slate-300 mb-1.5">
-              Day Type
-            </label>
-            <div className="grid grid-cols-3 gap-1 bg-slate-950/80 p-1 rounded-xl border border-slate-700/70">
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { id: 'profit', label: 'Profit', active: 'bg-good-bg text-good border-transparent' },
+            { id: 'loss', label: 'Loss', active: 'bg-bad-bg text-bad border-transparent' },
+          ].map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setPnlType(opt.id)}
+              aria-pressed={pnlType === opt.id}
+              className={`h-11 rounded-lg border text-sm font-medium cursor-pointer ${
+                pnlType === opt.id ? opt.active : 'border-line text-muted'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+
+        <label className={`flex items-center justify-center gap-1 py-5 text-4xl font-medium ${isLoss ? 'text-bad' : ''}`}>
+          <span>{isLoss ? '-₹' : '₹'}</span>
+          <input
+            ref={amountRef}
+            type="number"
+            inputMode="decimal"
+            aria-label={`${isLoss ? 'Loss' : 'Profit'} amount in rupees`}
+            value={amount}
+            onChange={(e) => {
+              const val = e.target.value;
+              if (val.startsWith('-')) {
+                setPnlType('loss');
+                setAmount(val.slice(1));
+              } else {
+                setAmount(val);
+              }
+            }}
+            min="0"
+            step="any"
+            placeholder="0"
+            style={{ width: `${Math.max(1, amount.length) + 0.5}ch` }}
+            className="bg-transparent tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none placeholder:text-muted"
+            required
+          />
+        </label>
+
+        <label className="flex items-center justify-between gap-3 py-2 border-t border-line text-sm">
+          <span className="text-muted">Capital used (₹)</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            value={used}
+            onChange={(e) => setUsed(e.target.value)}
+            placeholder={String(suggestedUsed)}
+            min="0"
+            step="any"
+            className="field !w-32 text-right tabular-nums"
+            required
+          />
+        </label>
+        <div className="flex items-center justify-between gap-3 py-2.5 border-t border-line text-sm">
+          <span className="text-muted">Capital after</span>
+          <span className="tabular-nums">{formatCurrency(capitalAfter)}</span>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setShowMore((prev) => !prev)}
+          aria-expanded={showMore}
+          className="w-full flex items-center justify-between py-3 border-t border-line text-sm text-accent-fg cursor-pointer"
+        >
+          Add note, day type, take home
+          <Icon name="down" className={`w-4 h-4 ${showMore ? 'rotate-180' : ''}`} />
+        </button>
+
+        {showMore && (
+          <div className="space-y-3 pb-2">
+            <div className="grid grid-cols-3 gap-2">
               {DAY_TYPES.map((dt) => (
                 <button
                   key={dt.id}
                   type="button"
                   onClick={() => setDayType(dt.id)}
-                  className={`py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
-                    dayType === dt.id
-                      ? dt.id === 'expiry'
-                        ? 'bg-purple-500/20 text-purple-200 border border-purple-500/40'
-                        : dt.id === 'special'
-                        ? 'bg-amber-500/20 text-amber-200 border border-amber-500/40'
-                        : 'bg-slate-800 text-emerald-300 border border-slate-700'
-                      : 'text-slate-400 hover:text-slate-200 border border-transparent'
-                  }`}
+                  aria-pressed={dayType === dt.id}
+                  className={`chip justify-center ${dayType === dt.id ? 'chip-on' : ''}`}
                 >
                   {dt.label}
                 </button>
               ))}
             </div>
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1.5">
-            Capital Used (₹) <span className="text-red-400">*</span>
-          </label>
-          <input
-            type="number"
-            value={used}
-            onChange={(e) => setUsed(e.target.value)}
-            className="w-full px-3.5 py-2.5 bg-slate-950/80 text-slate-100 rounded-xl border border-slate-700/70 focus:outline-none focus:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500/20 text-sm tabular-nums transition-colors"
-            placeholder={`Suggested: ${formatCurrency(suggestedUsed)}`}
-            min="0"
-            step="any"
-            required
-          />
-          <p className="text-[11px] text-slate-400 mt-1.5 tabular-nums">
-            Suggested: {formatCurrency(suggestedUsed)} ({capitalUsagePercent}% of available capital)
-          </p>
-        </div>
-
-        <div>
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-medium text-slate-300">
-              Profit / Loss (₹) <span className="text-red-400">*</span>
+            <label className="block">
+              <span className="block text-xs text-muted mb-1">Take home (₹), withdrawn from capital</span>
+              <input
+                type="number"
+                inputMode="decimal"
+                value={takeOut}
+                onChange={(e) => setTakeOut(e.target.value)}
+                className="field tabular-nums"
+                placeholder="0"
+                min="0"
+                step="any"
+              />
             </label>
-            <div className="inline-flex rounded-xl bg-slate-950/80 p-0.5 border border-slate-700/70">
-              <button
-                type="button"
-                onClick={() => setPnlType('profit')}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  pnlType === 'profit'
-                    ? 'bg-emerald-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                + Profit
-              </button>
-              <button
-                type="button"
-                onClick={() => setPnlType('loss')}
-                className={`px-3 py-1 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                  pnlType === 'loss'
-                    ? 'bg-red-600 text-white shadow-sm'
-                    : 'text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                - Loss
-              </button>
-            </div>
+            <label className="block">
+              <span className="block text-xs text-muted mb-1">Note</span>
+              <input
+                type="text"
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                maxLength={240}
+                placeholder="Followed setup, expiry scalp, muhurat"
+                className="field"
+              />
+            </label>
           </div>
+        )}
 
-          <div className="relative">
-            <span
-              className={`absolute left-3.5 top-1/2 -translate-y-1/2 font-semibold text-sm select-none ${
-                pnlType === 'loss' ? 'text-red-400' : 'text-emerald-400'
-              }`}
-            >
-              {pnlType === 'loss' ? '-₹' : '+₹'}
-            </span>
-            <input
-              type="number"
-              value={amount}
-              onChange={(e) => {
-                const val = e.target.value;
-                if (val.startsWith('-')) {
-                  setPnlType('loss');
-                  setAmount(val.slice(1));
-                } else {
-                  setAmount(val);
-                }
-              }}
-              autoFocus
-              min="0"
-              step="any"
-              className={`w-full pl-11 pr-3.5 py-2.5 bg-slate-950/80 text-slate-100 rounded-xl border text-sm tabular-nums focus:outline-none focus:ring-2 transition-colors ${
-                pnlType === 'loss'
-                  ? 'border-red-500/40 focus:border-red-500/70 focus:ring-red-500/20'
-                  : 'border-emerald-500/40 focus:border-emerald-500/70 focus:ring-emerald-500/20'
-              }`}
-              placeholder={pnlType === 'loss' ? `Max Loss: ${maxLoss}` : `Target: ${targetProfit}`}
-              required
-            />
-          </div>
-          <div className="flex gap-4 mt-1.5 text-[11px] tabular-nums">
-            <span className="text-slate-400">Target: {formatCurrency(targetProfit)}</span>
-            <span className="text-red-400">Max Loss: {formatCurrency(maxLoss)}</span>
-          </div>
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1.5">Take Home (₹)</label>
-          <input
-            type="number"
-            value={takeOut}
-            onChange={(e) => setTakeOut(e.target.value)}
-            className="w-full px-3.5 py-2.5 bg-slate-950/80 text-slate-100 rounded-xl border border-slate-700/70 focus:outline-none focus:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500/20 text-sm tabular-nums transition-colors"
-            placeholder="0"
-            min="0"
-            step="any"
-          />
-          <p className="text-[11px] text-slate-400 mt-1.5">
-            Amount withdrawn from capital (reduces capital for next day)
-          </p>
-        </div>
-
-        <div>
-          <label className="block text-xs font-medium text-slate-300 mb-1.5">
-            Note <span className="text-slate-500">(optional)</span>
-          </label>
-          <input
-            type="text"
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            maxLength={240}
-            placeholder="e.g., followed setup, expiry scalp, muhurat..."
-            className="w-full px-3.5 py-2.5 bg-slate-950/80 text-slate-100 rounded-xl border border-slate-700/70 placeholder-slate-500 focus:outline-none focus:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500/20 text-sm transition-colors"
-          />
-        </div>
-
-        <div className="flex gap-2.5 pt-2">
-          {editingTrade && editingTrade.status !== 'holiday' && onDeleteTrade && (
-            <button
-              type="button"
-              onClick={() => {
-                onClose();
-                onDeleteTrade(editingTrade.date);
-              }}
-              className="px-3.5 py-2.5 bg-red-500/10 hover:bg-red-500/20 text-red-300 border border-red-500/30 rounded-xl text-xs sm:text-sm font-medium transition-colors cursor-pointer"
-            >
-              Delete
-            </button>
-          )}
+        <button type="submit" disabled={saving} className="btn-primary mt-2">
+          {saving ? 'Saving...' : 'Save'}
+        </button>
+        {isEditing && onDeleteTrade && (
           <button
             type="button"
-            onClick={onClose}
-            className="flex-1 px-4 py-2.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 rounded-xl transition-colors text-xs sm:text-sm font-medium cursor-pointer"
+            onClick={() => {
+              onClose();
+              onDeleteTrade(editingTrade.date);
+            }}
+            className="w-full mt-2 py-2 text-sm text-bad cursor-pointer"
           >
-            Cancel
+            Delete result
           </button>
-          <button
-            type="submit"
-            disabled={saving}
-            className="flex-1 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded-xl shadow-lg shadow-emerald-950/40 transition-colors text-xs sm:text-sm disabled:opacity-60 cursor-pointer"
-          >
-            {saving ? 'Saving...' : editingTrade && editingTrade.status !== 'holiday' ? 'Update Trade' : 'Log Trade'}
-          </button>
-        </div>
+        )}
       </form>
     </dialog>
   );

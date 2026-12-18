@@ -67,22 +67,22 @@ export const InstallPrompt = () => {
   }
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-auto z-50">
-      <div className="bg-[#0d1424] border border-slate-700/70 ring-1 ring-white/5 rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.85)] p-4 flex flex-col sm:flex-row items-center gap-3">
+    <div className="fixed bottom-24 lg:bottom-4 left-4 right-4 sm:left-auto sm:right-4 sm:w-auto z-50">
+      <div className="bg-card border border-line ring-1 ring-line rounded-2xl shadow-lg p-4 flex flex-col sm:flex-row items-center gap-3">
         <div className="flex-1 text-center sm:text-left">
-          <p className="text-sm font-medium text-white mb-0.5">Install Portfolio Calculator</p>
-          <p className="text-xs text-slate-400">Add to home screen for quick access</p>
+          <p className="text-sm font-medium text-fg mb-0.5">Install Portfolio Calculator</p>
+          <p className="text-xs text-muted">Add to home screen for quick access</p>
         </div>
         <div className="flex gap-2">
           <button
             onClick={handleInstallClick}
-            className="bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-colors shadow-lg shadow-emerald-500/15 touch-manipulation cursor-pointer"
+            className="bg-accent hover:opacity-90 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors touch-manipulation cursor-pointer"
           >
             Install
           </button>
           <button
             onClick={() => setShowInstallButton(false)}
-            className="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/60 px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors touch-manipulation cursor-pointer"
+            className="bg-field hover:opacity-80 text-fg border border-line px-4 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors touch-manipulation cursor-pointer"
           >
             Later
           </button>

@@ -2,13 +2,13 @@ import React, { useState, useEffect, useRef } from 'react';
 import { formatDateToISO } from '../utils/dateUtils';
 
 const inputClass =
-  'w-full px-3.5 py-2.5 rounded-xl bg-slate-950/80 border border-slate-700/70 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-emerald-500/70 focus:ring-2 focus:ring-emerald-500/20 transition-colors';
+  'w-full px-3.5 py-2.5 rounded-xl bg-field border border-line text-sm text-fg placeholder:text-muted focus:outline-none focus:border-accent transition-colors';
 
 const PlanFormFields = ({ form, onChange, submitLabel, onCancel, isSaving }) => (
   <div className="space-y-4">
     <div>
-      <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5">
-        Plan Name <span className="text-red-400">*</span>
+      <label className="block text-xs sm:text-sm font-medium text-fg mb-1.5">
+        Plan Name <span className="text-bad">*</span>
       </label>
       <input
         type="text"
@@ -23,8 +23,8 @@ const PlanFormFields = ({ form, onChange, submitLabel, onCancel, isSaving }) => 
 
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
       <div>
-        <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5">
-          Start Date <span className="text-red-400">*</span>
+        <label className="block text-xs sm:text-sm font-medium text-fg mb-1.5">
+          Start Date <span className="text-bad">*</span>
         </label>
         <input
           type="date"
@@ -36,8 +36,8 @@ const PlanFormFields = ({ form, onChange, submitLabel, onCancel, isSaving }) => 
       </div>
 
       <div>
-        <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5">
-          Initial Capital (₹) <span className="text-red-400">*</span>
+        <label className="block text-xs sm:text-sm font-medium text-fg mb-1.5">
+          Initial Capital (₹) <span className="text-bad">*</span>
         </label>
         <input
           type="number"
@@ -53,8 +53,8 @@ const PlanFormFields = ({ form, onChange, submitLabel, onCancel, isSaving }) => 
     </div>
 
     <div>
-      <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5">Target Type</label>
-      <div className="grid grid-cols-2 gap-1 bg-slate-950/70 p-1 rounded-xl border border-slate-800">
+      <label className="block text-xs sm:text-sm font-medium text-fg mb-1.5">Target Type</label>
+      <div className="grid grid-cols-2 gap-1 bg-field p-1 rounded-xl border border-line">
         {[
           { value: 'capital', label: 'Target Capital' },
           { value: 'earnings', label: 'Target Earnings' },
@@ -63,8 +63,8 @@ const PlanFormFields = ({ form, onChange, submitLabel, onCancel, isSaving }) => 
             key={opt.value}
             className={`flex items-center justify-center px-3 py-2 rounded-lg cursor-pointer text-xs sm:text-sm font-medium transition-colors border ${
               form.targetType === opt.value
-                ? 'bg-slate-800 text-emerald-300 border-slate-700/80 shadow-sm'
-                : 'text-slate-400 hover:text-slate-200 border-transparent'
+                ? 'bg-field text-accent-fg border-line'
+                : 'text-muted hover:text-fg border-transparent'
             }`}
           >
             <input
@@ -82,9 +82,9 @@ const PlanFormFields = ({ form, onChange, submitLabel, onCancel, isSaving }) => 
     </div>
 
     <div>
-      <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5">
+      <label className="block text-xs sm:text-sm font-medium text-fg mb-1.5">
         {form.targetType === 'capital' ? 'Target Capital (₹)' : 'Target Earnings (₹)'}{' '}
-        <span className="text-red-400">*</span>
+        <span className="text-bad">*</span>
       </label>
       <input
         type="number"
@@ -100,7 +100,7 @@ const PlanFormFields = ({ form, onChange, submitLabel, onCancel, isSaving }) => 
 
     <div className="grid grid-cols-3 gap-2.5 sm:gap-3">
       <div>
-        <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5">Risk %</label>
+        <label className="block text-xs sm:text-sm font-medium text-fg mb-1.5">Risk %</label>
         <input
           type="number"
           value={form.risk}
@@ -113,7 +113,7 @@ const PlanFormFields = ({ form, onChange, submitLabel, onCancel, isSaving }) => 
         />
       </div>
       <div>
-        <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5">Reward %</label>
+        <label className="block text-xs sm:text-sm font-medium text-fg mb-1.5">Reward %</label>
         <input
           type="number"
           value={form.reward}
@@ -126,7 +126,7 @@ const PlanFormFields = ({ form, onChange, submitLabel, onCancel, isSaving }) => 
         />
       </div>
       <div>
-        <label className="block text-xs sm:text-sm font-medium text-slate-300 mb-1.5">Usage %</label>
+        <label className="block text-xs sm:text-sm font-medium text-fg mb-1.5">Usage %</label>
         <input
           type="number"
           value={form.capitalUsagePercent}
@@ -145,7 +145,7 @@ const PlanFormFields = ({ form, onChange, submitLabel, onCancel, isSaving }) => 
         <button
           type="button"
           onClick={onCancel}
-          className="flex-1 px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700/60 text-xs sm:text-sm font-medium transition-colors cursor-pointer"
+          className="flex-1 px-4 py-2.5 rounded-xl bg-field hover:opacity-80 text-fg border border-line text-xs sm:text-sm font-medium transition-colors cursor-pointer"
         >
           Cancel
         </button>
@@ -153,7 +153,7 @@ const PlanFormFields = ({ form, onChange, submitLabel, onCancel, isSaving }) => 
       <button
         type="submit"
         disabled={isSaving}
-        className="flex-1 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs sm:text-sm shadow-lg shadow-emerald-950/40 transition-colors disabled:opacity-60 cursor-pointer"
+        className="flex-1 px-5 py-2.5 rounded-xl bg-accent hover:opacity-90 text-white font-medium text-xs sm:text-sm transition-colors disabled:opacity-60 cursor-pointer"
       >
         {isSaving ? 'Saving...' : submitLabel}
       </button>
@@ -190,9 +190,8 @@ export const FirstPlanForm = ({ onSubmit }) => {
   };
 
   return (
-    <div className="bento-card rounded-2xl p-5 sm:p-6 max-w-2xl mx-auto">
-      <h2 className="text-base sm:text-lg font-semibold text-slate-100 mb-4 flex items-center gap-2">
-        <span className="w-1 h-5 bg-cyan-400 rounded-full" />
+    <div className="card">
+      <h2 className="text-base sm:text-lg font-medium text-fg mb-4 flex items-center gap-2">
         Create Your First Trading Plan
       </h2>
       <form onSubmit={handleSubmit}>
@@ -289,17 +288,16 @@ export const PlanFormModal = ({ isOpen, mode = 'edit', initialPlan, onClose, onS
         e.preventDefault();
         onClose();
       }}
-      className="m-auto rounded-2xl bg-slate-900 border border-slate-700/80 ring-1 ring-white/5 text-slate-100 p-5 sm:p-6 shadow-[0_24px_60px_rgba(0,0,0,0.85)] w-[calc(100%-2rem)] max-w-lg"
+      className="m-auto rounded-2xl bg-field border border-line ring-1 ring-line text-fg p-5 sm:p-6 shadow-lg w-[calc(100%-2rem)] max-w-lg"
     >
       <div className="flex items-center justify-between mb-4">
-        <h1 id="plan-form-dialog-title" className="text-base sm:text-lg font-semibold text-slate-100 flex items-center gap-2">
-          <span className="w-1 h-5 bg-cyan-400 rounded-full" />
+        <h1 id="plan-form-dialog-title" className="text-base sm:text-lg font-medium text-fg flex items-center gap-2">
           {mode === 'edit' ? 'Edit Plan (Trades Kept)' : 'Create New Plan'}
         </h1>
         <button
           type="button"
           onClick={onClose}
-          className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800/80 transition-colors cursor-pointer"
+          className="p-1.5 rounded-lg text-muted hover:text-fg hover:opacity-80 transition-colors cursor-pointer"
           aria-label="Close"
         >
           <svg className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2">

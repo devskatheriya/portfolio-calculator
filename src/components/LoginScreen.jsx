@@ -3,32 +3,32 @@ import { isFirebaseConfigured } from '../firebase/config';
 
 export const LoginScreen = ({ onSignIn, authError, loading }) => {
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-slate-950 text-white flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-slate-800/40 backdrop-blur-md border border-slate-700/60 rounded-2xl p-6 sm:p-8 shadow-2xl">
+    <div className="min-h-screen bg-page text-fg flex items-center justify-center p-4">
+      <div className="w-full max-w-md bg-card border border-line rounded-2xl p-6 sm:p-8 shadow-2xl">
         <div className="text-center mb-6">
-          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-cyan-500/20 border border-emerald-500/30 mb-4 text-3xl">
+          <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-accent-bg mb-4 text-3xl">
             📈
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold bg-gradient-to-r from-emerald-400 via-cyan-400 to-blue-400 bg-clip-text text-transparent">
+          <h1 className="text-2xl sm:text-3xl font-medium text-fg">
             Portfolio Calculator
           </h1>
-          <p className="text-slate-400 text-sm mt-2">
+          <p className="text-muted text-sm mt-2">
             Sign in with Google to sync your trading plans and journal across mobile and laptop, even offline.
           </p>
         </div>
 
         {!isFirebaseConfigured ? (
-          <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-xs sm:text-sm text-amber-200 space-y-2">
-            <p className="font-semibold text-amber-300">Firebase Configuration Required</p>
+          <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-4 text-xs sm:text-sm text-warn space-y-2">
+            <p className="font-medium text-warn">Firebase Configuration Required</p>
             <p>
-              Create a <code className="bg-slate-900 px-1.5 py-0.5 rounded">.env</code> file from{' '}
-              <code className="bg-slate-900 px-1.5 py-0.5 rounded">.env.example</code> with your Firebase Web App credentials, then restart the dev server.
+              Create a <code className="bg-field px-1.5 py-0.5 rounded">.env</code> file from{' '}
+              <code className="bg-field px-1.5 py-0.5 rounded">.env.example</code> with your Firebase Web App credentials, then restart the dev server.
             </p>
           </div>
         ) : (
           <>
             {authError && (
-              <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-red-300 text-xs sm:text-sm">
+              <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-bad text-xs sm:text-sm">
                 {authError}
               </div>
             )}
@@ -37,7 +37,7 @@ export const LoginScreen = ({ onSignIn, authError, loading }) => {
               type="button"
               onClick={onSignIn}
               disabled={loading}
-              className="w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-xl bg-white hover:bg-slate-100 text-slate-900 font-semibold text-sm sm:text-base shadow-lg transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
+              className="w-full flex items-center justify-center gap-3 px-5 py-3.5 rounded-xl bg-white hover:opacity-80 text-slate-900 font-medium text-sm sm:text-base shadow-lg transition-all duration-200 hover:scale-[1.01] active:scale-[0.99] disabled:opacity-60"
             >
               <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
                 <path
@@ -60,7 +60,7 @@ export const LoginScreen = ({ onSignIn, authError, loading }) => {
               <span>{loading ? 'Checking session...' : 'Continue with Google'}</span>
             </button>
 
-            <p className="text-center text-xs text-slate-500 mt-4">
+            <p className="text-center text-xs text-muted mt-4">
               Existing trades on this device will automatically sync to your account on first login.
             </p>
           </>
