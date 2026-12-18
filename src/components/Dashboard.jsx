@@ -9,6 +9,7 @@ import { InsightsView } from './InsightsView';
 import { ProfileView } from './ProfileView';
 import { BackupActions } from './BackupActions';
 import { PlanPicker } from './PlanPicker';
+import { PlanGap } from './PlanGap';
 import { DayActions } from './DayActions';
 import { LogTradeModal } from './LogTradeModal';
 import { FirstPlanForm, PlanFormModal } from './PlanFormModal';
@@ -167,9 +168,9 @@ export const Dashboard = ({ user, onSignOut, manager }) => {
       {section === 'today' && !isDesktop && (
         <div className="space-y-3">
           <TodayCard {...todayProps} />
+          <GoalCard plan={activePlan} result={result} />
           <StatStrip result={result} stats={stats} />
           <NotesCard {...todayProps} />
-          <GoalCard plan={activePlan} result={result} />
         </div>
       )}
 
@@ -177,6 +178,9 @@ export const Dashboard = ({ user, onSignOut, manager }) => {
         <div className="space-y-3">
           <StatStrip result={result} stats={stats} />
           <section className="card">
+            <div className="mb-3">
+              <PlanGap result={result} />
+            </div>
             <div className="flex justify-between gap-3 text-xs mb-2 tabular-nums">
               <span className="text-muted">
                 {formatCurrency(getGoalProgress(activePlan, result).current)} of{' '}

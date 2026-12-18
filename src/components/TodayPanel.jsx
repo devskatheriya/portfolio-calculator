@@ -3,6 +3,7 @@ import { formatDateToISO, getNextTradingDay, isTradingDay, parseLocalDate } from
 import { formatCurrency, formatSignedCurrency, formatTradingDate } from '../utils/formatters';
 import { getGoalProgress } from '../utils/viewHelpers';
 import { Icon, Row } from './ui';
+import { PlanGap } from './PlanGap';
 
 const getNotes = ({ plan, result, stats, guidance, entry }) => {
   const notes = [];
@@ -133,6 +134,9 @@ export const GoalCard = ({ plan, result }) => {
 
   return (
     <section className="card">
+      <div className="mb-3 pb-3 border-b border-line">
+        <PlanGap result={result} />
+      </div>
       <div className="flex justify-between gap-2 text-xs tabular-nums">
         <span className="text-muted">
           {formatCurrency(goal.current)} of {formatCurrency(goal.target)}

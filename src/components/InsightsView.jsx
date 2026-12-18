@@ -6,6 +6,7 @@ import { ProgressChart } from './ProgressChart';
 import { DailyPnlChart } from './DailyPnlChart';
 import { getGoalProgress, isOverStop } from '../utils/viewHelpers';
 import { Chips, Row } from './ui';
+import { PlanGap } from './PlanGap';
 
 const RANGES = [
   { id: 'month', label: 'Month', months: 1 },
@@ -74,6 +75,9 @@ export const InsightsView = ({ plan, result }) => {
             </div>
           </div>
           <Chips label="Chart value" options={METRICS} value={metric} onChange={setMetric} />
+        </div>
+        <div className="mb-3">
+          <PlanGap result={result} />
         </div>
         <ProgressChart plan={plan} rows={result.mergedRows} metric={metric} from={from} />
         <div className="flex flex-wrap justify-between gap-2 text-xs text-muted mt-3 tabular-nums">
